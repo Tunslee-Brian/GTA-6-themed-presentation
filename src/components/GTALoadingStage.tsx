@@ -16,6 +16,7 @@ import {
   LOADING_SLIDE_DURATION_MS,
 } from '../data/loadingCharacters';
 import { soundEngine } from '../utils/soundEngine';
+import { mediaUrl } from '../utils/mediaUrl';
 
 interface GTALoadingStageProps {
   muted: boolean;
@@ -224,7 +225,7 @@ export function GTALoadingStage({
       {/* GTA 6 Loading Screen Official Theme Music */}
       <audio
         ref={audioRef}
-        src="/media/gta6-loading-theme.m4a"
+        src={mediaUrl('media/gta6-loading-theme.m4a')}
         loop
         preload="auto"
       />

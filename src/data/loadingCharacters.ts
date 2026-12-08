@@ -1,3 +1,5 @@
+import { mediaUrl } from '../utils/mediaUrl';
+
 export interface ParallaxVector {
   x: string;
   y: string;
@@ -35,8 +37,8 @@ export const LOADING_CHARACTERS: LoadingCharacter[] = [
     name: 'Minh Tuấn',
     role: 'THE MASTERMIND',
     tagline: 'Precision. Timing. Not a single second wasted.',
-    bgSrc: '/media/loading/characters/minh-tuan-bg.webp',
-    fgSrc: '/media/loading/characters/minh-tuan-fg.png',
+    bgSrc: mediaUrl('media/loading/characters/minh-tuan-bg.webp'),
+    fgSrc: mediaUrl('media/loading/characters/minh-tuan-fg.png'),
     // Left-down to right-up subtle GTA 6 cinematic tilt
     frameClipPath: 'polygon(2.2% 7.4%, 97.8% 3.6%, 97.8% 95.6%, 2.2% 93.4%)',
     motion: {
@@ -54,8 +56,8 @@ export const LOADING_CHARACTERS: LoadingCharacter[] = [
     name: 'Nguyễn Đắc Bảo Lâm',
     role: 'THE ROBBER',
     tagline: 'Loyal to the crew — trigger-ready on every corner.',
-    bgSrc: '/media/loading/characters/bao-lam-bg.webp',
-    fgSrc: '/media/loading/characters/bao-lam-fg.png',
+    bgSrc: mediaUrl('media/loading/characters/bao-lam-bg.webp'),
+    fgSrc: mediaUrl('media/loading/characters/bao-lam-fg.png'),
     // Counter-tilt: left-up to right-down
     frameClipPath: 'polygon(2.2% 4.0%, 97.8% 7.6%, 97.8% 93.2%, 2.2% 95.8%)',
     motion: {
@@ -73,8 +75,8 @@ export const LOADING_CHARACTERS: LoadingCharacter[] = [
     name: 'Nguyễn Phúc Chí Thanh',
     role: 'NIGHTLIFE KINGPIN',
     tagline: 'Every VIP room in Vice City runs on his tab.',
-    bgSrc: '/media/loading/characters/chi-thanh-bg.webp',
-    fgSrc: '/media/loading/characters/chi-thanh-fg.png',
+    bgSrc: mediaUrl('media/loading/characters/chi-thanh-bg.webp'),
+    fgSrc: mediaUrl('media/loading/characters/chi-thanh-fg.png'),
     // Left-down to right-up tilt
     frameClipPath: 'polygon(2.2% 7.6%, 97.8% 3.8%, 97.8% 95.8%, 2.2% 93.0%)',
     motion: {
@@ -92,8 +94,8 @@ export const LOADING_CHARACTERS: LoadingCharacter[] = [
     name: 'Trần Vũ Minh Quang',
     role: 'STREET FENCE',
     tagline: 'Heavy gold, rare stock, and connections on every block.',
-    bgSrc: '/media/loading/characters/minh-quang-bg.webp',
-    fgSrc: '/media/loading/characters/minh-quang-fg.png',
+    bgSrc: mediaUrl('media/loading/characters/minh-quang-bg.webp'),
+    fgSrc: mediaUrl('media/loading/characters/minh-quang-fg.png'),
     // Counter-tilt: left-up to right-down
     frameClipPath: 'polygon(2.2% 3.8%, 97.8% 7.4%, 97.8% 93.4%, 2.2% 95.6%)',
     motion: {

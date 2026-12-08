@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { RotateCcw, Home, Volume2, VolumeX, Maximize2 } from 'lucide-react';
 import { RockstarStyleBadge } from './RockstarStyleBadge';
 import { soundEngine } from '../utils/soundEngine';
+import { mediaUrl } from '../utils/mediaUrl';
 
 interface GTAIntroStageProps {
   muted: boolean;
@@ -164,7 +165,7 @@ export function GTAIntroStage({
         <motion.video
           key={runKey}
           ref={videoRef}
-          src="/media/gta6-intro.mp4"
+          src={mediaUrl('media/gta6-intro.mp4')}
           playsInline
           preload="auto"
           onEnded={triggerTakeover}

@@ -15,6 +15,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { soundEngine } from '../utils/soundEngine';
+import { mediaUrl } from '../utils/mediaUrl';
 
 interface PS5HomeProps {
   onLaunchGame: () => void;
@@ -238,7 +239,7 @@ export function PS5Home({
             className="absolute inset-0"
           >
             <motion.img
-              src="/media/gta6-ps5-hero.jpg"
+              src={mediaUrl('media/gta6-ps5-hero.jpg')}
               alt="Grand Theft Auto VI Leonida Sunset"
               animate={{
                 x: parallax.x,
@@ -402,7 +403,7 @@ export function PS5Home({
                   <div className="relative w-full h-full rounded-[16px] overflow-hidden bg-[#121520] flex items-center justify-center">
                     {tile.id === 'gta6' ? (
                       <img
-                        src="/media/gta6-tile.png"
+                        src={mediaUrl('media/gta6-tile.png')}
                         alt="Grand Theft Auto VI"
                         className="w-full h-full object-cover object-center"
                       />
@@ -492,7 +493,7 @@ export function PS5Home({
               <div className="mb-4">
                 <div className="flex items-end gap-4">
                   <img
-                    src="/media/gta6-logo.png"
+                    src={mediaUrl('media/gta6-logo.png')}
                     alt="Grand Theft Auto VI"
                     className="w-40 sm:w-48 lg:w-56 h-auto drop-shadow-[0_8px_24px_rgba(0,0,0,0.65)] select-none"
                   />

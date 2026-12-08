@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { motion } from 'framer-motion';
+import { mediaUrl } from '../utils/mediaUrl';
 
 interface PS5LaunchTransitionProps {
   onComplete: () => void;
@@ -20,7 +21,7 @@ export function PS5LaunchTransition({ onComplete }: PS5LaunchTransitionProps) {
     >
       {/* Zooming key-art splash card */}
       <motion.img
-        src="/media/gta6-ps5-hero.jpg"
+        src={mediaUrl('media/gta6-ps5-hero.jpg')}
         alt="Launching Grand Theft Auto VI"
         initial={{ scale: 1.06, opacity: 0.85, filter: 'brightness(0.8)' }}
         animate={{ scale: 1.16, opacity: 0.28, filter: 'brightness(0.45) blur(4px)' }}
@@ -41,7 +42,7 @@ export function PS5LaunchTransition({ onComplete }: PS5LaunchTransitionProps) {
         className="relative z-10 flex flex-col items-center text-center"
       >
         <img
-          src="/media/gta6-logo.png"
+          src={mediaUrl('media/gta6-logo.png')}
           alt="Grand Theft Auto VI"
           className="w-52 sm:w-64 h-auto drop-shadow-[0_12px_32px_rgba(0,0,0,0.75)] select-none"
         />
