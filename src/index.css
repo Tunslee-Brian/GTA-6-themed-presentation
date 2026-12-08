@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #090b10;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+}
+
+.font-display {
+  font-family: 'Outfit', 'Inter', sans-serif;
+}
+
+.font-gta {
+  font-family: 'Barlow Condensed', 'Oswald', 'Outfit', sans-serif;
+}
+
+/* Subtle film grain & vignette helpers for GTA 6 Loading Screen */
+.gta-loading-grain {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 0);
+  background-size: 3px 3px;
+}
+
+/* PS5 selection ring shimmer */
+@keyframes ps5-ring-pulse {
+  0%, 100% {
+    box-shadow:
+      0 0 0 2.5px rgba(255, 255, 255, 0.96),
+      0 0 24px rgba(255, 255, 255, 0.35),
+      0 18px 40px rgba(0, 0, 0, 0.65);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px rgba(255, 255, 255, 1),
+      0 0 34px rgba(255, 130, 195, 0.45),
+      0 18px 44px rgba(0, 0, 0, 0.7);
+  }
+}
+
+.ps5-active-ring {
+  animation: ps5-ring-pulse 2.8s ease-in-out infinite;
+}
+
+@keyframes ps5-sheen {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  100% {
+    transform: translateX(240%) skewX(-22deg);
+  }
+}
+
+.animate-sheen {
+  animation: ps5-sheen 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes text-metallic-sweep {
+  0% {
+    background-position: 160% 0;
+  }
+  100% {
+    background-position: -60% 0;
+  }
+}
+
+.fpt-shimmer-text {
+  background: linear-gradient(
+    110deg,
+    #ffffff 0%,
+    #ffffff 38%,
+    #ffb37a 47%,
+    #f36f21 52%,
+    #ff4fa3 57%,
+    #ffffff 66%,
+    #ffffff 100%
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: text-metallic-sweep 1.7s cubic-bezier(0.25, 1, 0.35, 1) 0.15s 1 forwards;
+}
