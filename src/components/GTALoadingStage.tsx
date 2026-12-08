@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   ChevronLeft,
   ChevronRight,
+  FastForward,
   Home,
   Maximize2,
   Pause,
@@ -16,36 +17,45 @@ import {
   LOADING_SLIDE_DURATION_MS,
 } from '../data/loadingCharacters';
 import { soundEngine } from '../utils/soundEngine';
-import { mediaUrl } from '../utils/mediaUrl';
+import { loadingAudio } from '../utils/loadingAudio';
 
 interface GTALoadingStageProps {
   muted: boolean;
+  audioBlocked?: boolean;
   onToggleMute: () => void;
   onToggleFullscreen: () => void;
   onBackToPS5: () => void;
+  onCompleteLoading: () => void;
 }
 
 const SLIDE_DURATION_SEC = LOADING_SLIDE_DURATION_MS / 1000;
 
 export function GTALoadingStage({
   muted,
+  audioBlocked = false,
   onToggleMute,
   onToggleFullscreen,
   onBackToPS5,
+  onCompleteLoading,
 }: GTALoadingStageProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [cycleCount, setCycleCount] = useState(0);
   const [paused, setPaused] = useState(false);
   const [showHud, setShowHud] = useState(false);
   const [progressPct, setProgressPct] = useState(0);
+  const [enteringLeonida, setEnteringLeonida] = useState(false);
 
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const mutedRef = useRef(muted);
   const hudTimerRef = useRef<number | null>(null);
-  const fadeRafRef = useRef<number | null>(null);
+  const completedRef = useRef(false);
 
   const character = LOADING_CHARACTERS[activeIndex];
   const totalSlides = LOADING_CHARACTERS.length;
+
+  const triggerComplete = useCallback(() => {
+    if (completedRef.current) return;
+    completedRef.current = true;
+    onCompleteLoading();
+  }, [onCompleteLoading]);
 
   // Preload all character foreground & background assets for zero-flicker crossfades
   useEffect(() => {
@@ -57,61 +67,16 @@ export function GTALoadingStage({
     });
   }, []);
 
-  // Start reference GTA 6 loading theme audio with smooth fade-in
+  // Auto-advance slides + trigger seamless auto-entry into Leonida Map at 100%
   useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-
-    audio.muted = mutedRef.current;
-    audio.volume = 0;
-
-    const startAudio = () => {
-      const targetVol = 0.85;
-      const start = performance.now();
-      const fadeMs = 1500;
-
-      const step = (now: number) => {
-        const elapsed = now - start;
-        const ratio = Math.min(1, elapsed / fadeMs);
-        if (audioRef.current) {
-          audioRef.current.volume = targetVol * ratio;
-        }
-        if (ratio < 1) {
-          fadeRafRef.current = requestAnimationFrame(step);
-        }
-      };
-      fadeRafRef.current = requestAnimationFrame(step);
-    };
-
-    const playPromise = audio.play();
-    if (playPromise) {
-      playPromise.then(startAudio).catch(() => {
-        // Fallback if browser blocked autoplay
-      });
-    }
-
-    return () => {
-      if (fadeRafRef.current) cancelAnimationFrame(fadeRafRef.current);
-      audio.pause();
-    };
-  }, []);
-
-  // Sync mute state immediately
-  useEffect(() => {
-    mutedRef.current = muted;
-    if (audioRef.current) {
-      audioRef.current.muted = muted;
-      if (!muted && audioRef.current.paused) {
-        void audioRef.current.play().catch(() => {});
-      }
-    }
-  }, [muted]);
-
-  // Auto-advance slides + smooth overall loading percentage progress
-  useEffect(() => {
-    if (paused) return;
+    if (paused || enteringLeonida) return;
 
     const slideTimer = window.setTimeout(() => {
+      if (activeIndex === totalSlides - 1 && cycleCount === 0) {
+        setProgressPct(100);
+        setEnteringLeonida(true);
+        return;
+      }
       setActiveIndex((prev) => {
         const next = (prev + 1) % totalSlides;
         if (next === 0) setCycleCount((c) => c + 1);
@@ -120,11 +85,20 @@ export function GTALoadingStage({
     }, LOADING_SLIDE_DURATION_MS);
 
     return () => window.clearTimeout(slideTimer);
-  }, [activeIndex, paused, totalSlides]);
+  }, [activeIndex, cycleCount, enteringLeonida, paused, totalSlides]);
 
-  // Continuous loading progress counter (0 -> 100% across first loop, then stays synced)
+  // Brief celebratory 100% handoff before entering Leonida Map
   useEffect(() => {
-    if (paused) return;
+    if (!enteringLeonida) return;
+    const t = window.setTimeout(() => {
+      triggerComplete();
+    }, 650);
+    return () => window.clearTimeout(t);
+  }, [enteringLeonida, triggerComplete]);
+
+  // Continuous loading progress counter (0 -> 100% across first loop)
+  useEffect(() => {
+    if (paused || enteringLeonida) return;
 
     const totalCycleMs = LOADING_SLIDE_DURATION_MS * totalSlides;
     const baseMs = activeIndex * LOADING_SLIDE_DURATION_MS;
@@ -139,7 +113,7 @@ export function GTALoadingStage({
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [activeIndex, cycleCount, paused, totalSlides]);
+  }, [activeIndex, cycleCount, enteringLeonida, paused, totalSlides]);
 
   const revealHudTemporarily = useCallback(() => {
     setShowHud(true);
@@ -171,14 +145,13 @@ export function GTALoadingStage({
 
   const handleReplay = useCallback(() => {
     soundEngine.playNavTick();
+    completedRef.current = false;
+    setEnteringLeonida(false);
     setActiveIndex(0);
     setCycleCount(0);
     setProgressPct(0);
     setPaused(false);
-    if (audioRef.current) {
-      audioRef.current.currentTime = 0;
-      void audioRef.current.play().catch(() => {});
-    }
+    loadingAudio.restart();
   }, []);
 
   const togglePause = useCallback(() => {
@@ -201,11 +174,15 @@ export function GTALoadingStage({
       } else if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
         handleReplay();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        soundEngine.playMapZoomIn();
+        triggerComplete();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [goNext, goPrev, handleReplay, togglePause]);
+  }, [goNext, goPrev, handleReplay, togglePause, triggerComplete]);
 
   const slideNumberLabel = useMemo(
     () => `${String(activeIndex + 1).padStart(2, '0')} / ${String(totalSlides).padStart(2, '0')}`,
@@ -220,32 +197,10 @@ export function GTALoadingStage({
       transition={{ duration: 0.8, ease: 'easeOut' }}
       onMouseMove={revealHudTemporarily}
       onClick={revealHudTemporarily}
-      className="relative w-full h-full bg-[#0d0e14] flex items-center justify-center overflow-hidden"
+      className="relative w-full h-full bg-[#0a0b0e] flex items-center justify-center overflow-hidden"
     >
-      {/* GTA 6 Loading Screen Official Theme Music */}
-      <audio
-        ref={audioRef}
-        src={mediaUrl('media/gta6-loading-theme.m4a')}
-        loop
-        preload="auto"
-      />
-
-      {/* Ambient background glow matching active slide palette */}
-      <motion.div
-        key={`aura-${character.id}`}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 0.45 }}
-        transition={{ duration: 1.2 }}
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background: `radial-gradient(circle at ${
-            character.captionAlign === 'left' ? '72% 45%' : '28% 45%'
-          }, ${character.accentHex}24 0%, ${character.accentSecondaryHex}12 38%, rgba(13, 14, 20, 0) 72%)`,
-        }}
-      />
-
       {/* Locked 16:9 Stage matching GTA 6 Console Frame Geometry */}
-      <div className="relative w-full max-w-[177.78vh] aspect-video overflow-hidden bg-[#0e1017] shadow-[0_0_90px_rgba(0,0,0,0.9)]">
+      <div className="relative w-full max-w-[177.78vh] aspect-video overflow-hidden bg-[#0c0d11] shadow-[0_0_90px_rgba(0,0,0,0.9)]">
         {/* 2.5D Parallax Character Slide Sequence */}
         <AnimatePresence mode="sync">
           <motion.div
@@ -291,17 +246,16 @@ export function GTALoadingStage({
                 className="w-full h-full object-cover will-change-transform select-none pointer-events-none"
               />
 
-              {/* Subtle atmospheric contrast & Vice City edge grading inside tilted frame */}
               <div
                 className="pointer-events-none absolute inset-0"
                 style={{
                   background:
-                    'linear-gradient(180deg, rgba(10,12,18,0.16) 0%, rgba(10,12,18,0) 28%, rgba(10,12,18,0.18) 68%, rgba(10,12,18,0.72) 100%)',
+                    'linear-gradient(180deg, rgba(10,11,14,0.14) 0%, rgba(10,11,14,0) 28%, rgba(10,11,14,0.22) 68%, rgba(10,11,14,0.75) 100%)',
                 }}
               />
             </div>
 
-            {/* LAYER 2: Pop-Out Foreground Character Cutout (overlaps tilted matte borders!) */}
+            {/* LAYER 2: Pop-Out Foreground Character Cutout */}
             <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
               <motion.img
                 src={character.fgSrc}
@@ -331,16 +285,16 @@ export function GTALoadingStage({
               />
             </div>
 
-            {/* Bottom readability gradient across full stage so text pops cleanly */}
+            {/* Bottom readability scrim */}
             <div
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-[38%] z-20"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-[36%] z-20"
               style={{
                 background:
-                  'linear-gradient(to top, rgba(9,10,15,0.88) 0%, rgba(9,10,15,0.45) 45%, rgba(9,10,15,0) 100%)',
+                  'linear-gradient(to top, rgba(9,10,13,0.9) 0%, rgba(9,10,13,0.45) 48%, rgba(9,10,13,0) 100%)',
               }}
             />
 
-            {/* LAYER 3: Character & Role Introduction HUD */}
+            {/* LAYER 3: Clean Rockstar Editorial Character Credit */}
             <div
               className={`pointer-events-none absolute bottom-[8.2%] z-30 max-w-[46%] flex flex-col ${
                 character.captionAlign === 'left'
@@ -348,61 +302,53 @@ export function GTALoadingStage({
                   : 'right-[4.8%] items-end text-right'
               }`}
             >
-              {/* Role Badge + Cast Index */}
               <motion.div
-                initial={{ opacity: 0, y: 12 }}
+                initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, delay: 0.34, ease: [0.22, 1, 0.36, 1] }}
-                className={`flex items-center gap-2.5 mb-2 ${
+                transition={{ duration: 0.45, delay: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                className={`flex items-center gap-3 mb-1.5 ${
                   character.captionAlign === 'right' ? 'flex-row-reverse' : ''
                 }`}
               >
                 <span
-                  className="px-3 py-1 rounded-[4px] text-[11px] sm:text-xs font-extrabold tracking-[0.22em] uppercase text-[#090b10] shadow-lg"
-                  style={{
-                    background: `linear-gradient(120deg, ${character.accentHex} 0%, ${character.accentSecondaryHex} 100%)`,
-                  }}
+                  className="px-2 py-0.5 text-[11px] font-gta font-bold tracking-[0.2em] uppercase text-[#0a0b0d]"
+                  style={{ backgroundColor: character.accentHex }}
                 >
                   {character.role}
                 </span>
-                <span className="font-display text-[11px] sm:text-xs font-semibold tracking-[0.26em] text-white/65 uppercase">
-                  CAST {slideNumberLabel}
+                <span className="font-mono-tech text-[11px] tracking-[0.18em] text-white/60 uppercase">
+                  {slideNumberLabel}
                 </span>
               </motion.div>
 
-              {/* Character Full Name */}
               <div className="overflow-hidden">
                 <motion.h2
                   initial={{ y: '105%', opacity: 0 }}
                   animate={{ y: '0%', opacity: 1 }}
-                  transition={{ duration: 0.58, delay: 0.42, ease: [0.16, 1, 0.3, 1] }}
-                  className="font-gta font-extrabold uppercase text-white tracking-[0.03em] leading-[0.96] drop-shadow-[0_6px_24px_rgba(0,0,0,0.85)]"
-                  style={{
-                    fontSize: 'clamp(2rem, 4.3vw, 4.4rem)',
-                  }}
+                  transition={{ duration: 0.55, delay: 0.4, ease: [0.16, 1, 0.3, 1] }}
+                  className="font-gta font-extrabold uppercase text-[#f7f5f0] tracking-[0.02em] leading-[0.95] drop-shadow-[0_4px_20px_rgba(0,0,0,0.85)]"
+                  style={{ fontSize: 'clamp(2rem, 4.3vw, 4.35rem)' }}
                 >
                   {character.name}
                 </motion.h2>
               </div>
 
-              {/* Expanding Neon Accent Divider */}
               <motion.div
                 initial={{ scaleX: 0, opacity: 0 }}
                 animate={{ scaleX: 1, opacity: 1 }}
-                transition={{ duration: 0.5, delay: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: 0.45, delay: 0.52, ease: [0.22, 1, 0.36, 1] }}
                 style={{
                   transformOrigin: character.captionAlign === 'left' ? 'left' : 'right',
-                  background: `linear-gradient(90deg, ${character.accentHex}, ${character.accentSecondaryHex})`,
+                  backgroundColor: character.accentHex,
                 }}
-                className="w-40 sm:w-52 h-[2.5px] my-2.5 rounded-full shadow-[0_0_16px_rgba(255,79,163,0.45)]"
+                className="w-36 sm:w-48 h-[2px] my-2.5"
               />
 
-              {/* Tagline */}
               <motion.p
-                initial={{ opacity: 0, y: 8 }}
+                initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, delay: 0.62, ease: 'easeOut' }}
-                className="font-display text-xs sm:text-sm md:text-[15px] font-medium tracking-wide text-white/82 drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
+                transition={{ duration: 0.45, delay: 0.6, ease: 'easeOut' }}
+                className="font-display text-xs sm:text-sm md:text-[15px] font-normal tracking-wide text-white/82 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]"
               >
                 {character.tagline}
               </motion.p>
@@ -411,23 +357,38 @@ export function GTALoadingStage({
         </AnimatePresence>
 
         {/* Subtle Film Grain Overlay */}
-        <div className="pointer-events-none absolute inset-0 z-25 opacity-35 mix-blend-overlay gta-loading-grain" />
+        <div className="pointer-events-none absolute inset-0 z-25 opacity-30 mix-blend-overlay gta-loading-grain" />
 
-        {/* Top-Left Subtle FPTU / Leonida Watermark */}
-        <div className="pointer-events-none absolute top-[5.8%] left-[4.8%] z-30 flex items-center gap-2.5 opacity-75">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#f36f21] shadow-[0_0_10px_#f36f21]" />
-          <span className="font-display text-[10px] sm:text-xs font-bold tracking-[0.28em] text-white/80 uppercase">
+        {/* Top-Left Subtle FPTU Watermark */}
+        <div className="pointer-events-none absolute top-[5.8%] left-[4.8%] z-30 flex items-center gap-2.5 opacity-80">
+          <span className="w-1.5 h-3.5 bg-[#f36f21]" />
+          <span className="font-gta text-xs sm:text-sm font-bold tracking-[0.26em] text-white/85 uppercase">
             FPT University • Leonida Edition
           </span>
         </div>
 
-        {/* Bottom-Right Authentic GTA 6 Loading Spinner + Progress Dots */}
+        {/* Fallback prompt shown only if browser autoplay policy blocked audio */}
+        {audioBlocked && !muted && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              loadingAudio.retryIfBlocked();
+            }}
+            className="absolute top-[5.2%] right-[4.8%] z-30 flex items-center gap-2 px-3.5 py-1.5 bg-[#111317]/95 border border-white/25 text-xs font-medium text-white shadow-lg transition cursor-pointer"
+          >
+            <Volume2 className="w-3.5 h-3.5 text-[#f5b82e]" />
+            <span>Click to enable theme audio</span>
+          </button>
+        )}
+
+        {/* Bottom-Right Authentic Minimal Loading Readout */}
         <div
-          className={`absolute bottom-[6.2%] z-30 flex items-center gap-4 transition-all duration-500 ${
+          className={`absolute bottom-[6.5%] z-30 flex items-center gap-4 transition-all duration-500 ${
             character.captionAlign === 'right' ? 'left-[4.8%] flex-row-reverse' : 'right-[4.8%]'
           }`}
         >
-          {/* Clickable Slide Selector Pills */}
+          {/* Clickable Rectangular Segment Indicators */}
           <div className="flex items-center gap-1.5 pointer-events-auto">
             {LOADING_CHARACTERS.map((item, idx) => {
               const isActive = idx === activeIndex;
@@ -441,25 +402,26 @@ export function GTALoadingStage({
                     setActiveIndex(idx);
                   }}
                   title={`${item.name} — ${item.role}`}
-                  className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                    isActive
-                      ? 'w-7 bg-white shadow-[0_0_10px_rgba(255,255,255,0.65)]'
-                      : 'w-2 bg-white/30 hover:bg-white/60'
+                  className={`h-1 transition-all duration-300 cursor-pointer ${
+                    isActive ? 'w-7 bg-white' : 'w-2.5 bg-white/30 hover:bg-white/65'
                   }`}
                 />
               );
             })}
           </div>
 
-          <div className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-black/50 backdrop-blur-md border border-white/10 pointer-events-none">
-            {/* Rotating Vice City Ring */}
+          <div className="flex items-center gap-2.5 pointer-events-none">
             <motion.span
               animate={paused ? { rotate: 0 } : { rotate: 360 }}
-              transition={{ repeat: Infinity, duration: 1.15, ease: 'linear' }}
-              className="w-4 h-4 rounded-full border-2 border-white/20 border-t-[#ff8a3d] border-r-[#ff4fa3] inline-block"
+              transition={{ repeat: Infinity, duration: 1.0, ease: 'linear' }}
+              className="w-3.5 h-3.5 rounded-full border-[1.75px] border-white/20 border-t-white inline-block"
             />
-            <span className="font-display text-[11px] sm:text-xs font-semibold tracking-[0.2em] text-white/85 uppercase tabular-nums">
-              {paused ? 'Paused' : `Loading ${progressPct}%`}
+            <span className="font-mono-tech text-[11px] font-medium tracking-[0.16em] text-white/85 uppercase tabular-nums">
+              {enteringLeonida
+                ? '100% // ENTERING LEONIDA'
+                : paused
+                  ? 'PAUSED'
+                  : `LOADING ${progressPct}%`}
             </span>
           </div>
         </div>
@@ -468,10 +430,10 @@ export function GTALoadingStage({
       {/* Auto-Hiding Presenter Utility Bar */}
       <motion.div
         initial={false}
-        animate={{ opacity: showHud ? 1 : 0, y: showHud ? 0 : 10 }}
-        transition={{ duration: 0.25 }}
+        animate={{ opacity: showHud ? 1 : 0, y: showHud ? 0 : 8 }}
+        transition={{ duration: 0.2 }}
         onClick={(e) => e.stopPropagation()}
-        className={`fixed bottom-5 right-6 z-40 flex items-center gap-1.5 px-3 py-2 rounded-full bg-black/60 backdrop-blur-xl border border-white/12 shadow-2xl ${
+        className={`fixed bottom-5 right-6 z-40 flex items-center gap-1 px-2.5 py-1.5 bg-[#0e1014]/95 border border-white/20 shadow-2xl ${
           showHud ? 'pointer-events-auto' : 'pointer-events-none'
         }`}
       >
@@ -479,7 +441,7 @@ export function GTALoadingStage({
           type="button"
           onClick={goPrev}
           title="Previous Character (←)"
-          className="p-1.5 rounded-full hover:bg-white/15 text-white/85 transition cursor-pointer"
+          className="p-1.5 hover:bg-white/15 text-white/85 transition cursor-pointer"
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
@@ -487,7 +449,7 @@ export function GTALoadingStage({
           type="button"
           onClick={togglePause}
           title={paused ? 'Resume (Space)' : 'Pause (Space)'}
-          className="p-1.5 rounded-full hover:bg-white/15 text-white/85 transition cursor-pointer"
+          className="p-1.5 hover:bg-white/15 text-white/85 transition cursor-pointer"
         >
           {paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
         </button>
@@ -495,18 +457,33 @@ export function GTALoadingStage({
           type="button"
           onClick={goNext}
           title="Next Character (→)"
-          className="p-1.5 rounded-full hover:bg-white/15 text-white/85 transition cursor-pointer"
+          className="p-1.5 hover:bg-white/15 text-white/85 transition cursor-pointer"
         >
           <ChevronRight className="w-4 h-4" />
         </button>
 
-        <div className="w-px h-4 bg-white/15 mx-0.5" />
+        <div className="w-px h-4 bg-white/15 mx-1" />
+
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playMapZoomIn();
+            triggerComplete();
+          }}
+          title="Skip to Leonida Map (Enter)"
+          className="flex items-center gap-1.5 px-2.5 py-1 bg-white text-[#0a0b0d] text-xs font-gta font-bold tracking-wider uppercase hover:bg-[#f5b82e] transition cursor-pointer"
+        >
+          <FastForward className="w-3.5 h-3.5" />
+          <span>Enter Map</span>
+        </button>
+
+        <div className="w-px h-4 bg-white/15 mx-1" />
 
         <button
           type="button"
           onClick={handleReplay}
           title="Restart Loading Screen (R)"
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full hover:bg-white/15 text-xs font-medium text-white/90 transition cursor-pointer"
+          className="flex items-center gap-1.5 px-2 py-1 hover:bg-white/15 text-xs font-medium text-white/90 transition cursor-pointer"
         >
           <RotateCcw className="w-3.5 h-3.5" />
           <span>Restart</span>
@@ -515,16 +492,16 @@ export function GTALoadingStage({
           type="button"
           onClick={onBackToPS5}
           title="Back to PS5 Home (Esc)"
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full hover:bg-white/15 text-xs font-medium text-white/90 transition cursor-pointer"
+          className="flex items-center gap-1.5 px-2 py-1 hover:bg-white/15 text-xs font-medium text-white/90 transition cursor-pointer"
         >
           <Home className="w-3.5 h-3.5" />
-          <span>PS5 Home</span>
+          <span>PS5</span>
         </button>
         <button
           type="button"
           onClick={onToggleMute}
           title="Toggle Audio (M)"
-          className="p-1.5 rounded-full hover:bg-white/15 text-white/85 transition cursor-pointer"
+          className="p-1.5 hover:bg-white/15 text-white/85 transition cursor-pointer"
         >
           {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
         </button>
@@ -532,7 +509,7 @@ export function GTALoadingStage({
           type="button"
           onClick={onToggleFullscreen}
           title="Fullscreen (F)"
-          className="p-1.5 rounded-full hover:bg-white/15 text-white/85 transition cursor-pointer"
+          className="p-1.5 hover:bg-white/15 text-white/85 transition cursor-pointer"
         >
           <Maximize2 className="w-4 h-4" />
         </button>

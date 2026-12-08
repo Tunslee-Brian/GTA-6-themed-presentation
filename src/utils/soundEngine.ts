@@ -25,6 +25,10 @@ class SoundEngine {
     this.muted = muted;
   }
 
+  public unlock() {
+    this.ensureContext();
+  }
+
   public isMuted(): boolean {
     return this.muted;
   }
@@ -190,6 +194,158 @@ class SoundEngine {
       gain.connect(ctx.destination);
       osc.start(now);
       osc.stop(now + 1.6);
+    });
+  }
+
+  /** Crisp tactical radar blip when highlighting Leonida Map markers */
+  public playMapPing() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1420, now);
+    osc.frequency.exponentialRampToValueAtTime(980, now + 0.055);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.06, now + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.07);
+  }
+
+  /** GTA satellite camera zoom-in drop + digital target lock */
+  public playMapZoomIn() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(140, now);
+    sub.frequency.exponentialRampToValueAtTime(44, now + 0.38);
+    subGain.gain.setValueAtTime(0.001, now);
+    subGain.gain.linearRampToValueAtTime(0.2, now + 0.02);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+    sub.connect(subGain);
+    subGain.connect(ctx.destination);
+    sub.start(now);
+    sub.stop(now + 0.44);
+
+    const chime = ctx.createOscillator();
+    const chimeGain = ctx.createGain();
+    chime.type = 'triangle';
+    chime.frequency.setValueAtTime(660, now + 0.06);
+    chime.frequency.exponentialRampToValueAtTime(1320, now + 0.24);
+    chimeGain.gain.setValueAtTime(0.0001, now + 0.06);
+    chimeGain.gain.linearRampToValueAtTime(0.05, now + 0.09);
+    chimeGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+    chime.connect(chimeGain);
+    chimeGain.connect(ctx.destination);
+    chime.start(now + 0.06);
+    chime.stop(now + 0.36);
+  }
+
+  /** Airy telemetry pull-back when returning to Leonida Map */
+  public playMapZoomOut() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(320, now);
+    osc.frequency.exponentialRampToValueAtTime(780, now + 0.22);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.055, now + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.28);
+  }
+
+  /** Warm Vice City synth fanfare for MISSION PASSED */
+  public playMissionPassed() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const chord = [261.63, 329.63, 392.0, 493.88, 587.33]; // Cmaj9
+    chord.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      const offset = i * 0.045;
+
+      osc.type = i % 2 === 0 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq, now + offset);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(2400, now + offset);
+      filter.frequency.exponentialRampToValueAtTime(900, now + offset + 1.0);
+
+      gain.gain.setValueAtTime(0.0001, now + offset);
+      gain.gain.linearRampToValueAtTime(0.042 / (i * 0.22 + 1), now + offset + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 1.1);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + 1.15);
+    });
+  }
+
+  /** Punchy sub-drop + stylized Vice City dual-tone alert for 5★ BUSTED */
+  public playBustedAlert() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(120, now);
+    sub.frequency.exponentialRampToValueAtTime(36, now + 0.42);
+    subGain.gain.setValueAtTime(0.001, now);
+    subGain.gain.linearRampToValueAtTime(0.24, now + 0.02);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
+    sub.connect(subGain);
+    subGain.connect(ctx.destination);
+    sub.start(now);
+    sub.stop(now + 0.5);
+
+    [680, 510].forEach((freq, idx) => {
+      const start = now + idx * 0.14;
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, start);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1400, start);
+
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(0.045, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.13);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.14);
     });
   }
 }

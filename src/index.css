@@ -1,6 +1,21 @@
 @import "tailwindcss";
 
 @layer base {
+  :root {
+    --r-ink: #0a0b0d;
+    --r-surface: #111317;
+    --r-panel: #171a20;
+    --r-paper: #f4efe6;
+    --r-white: #f7f5f0;
+    --r-muted: #9ca3af;
+    --r-coral: #ff6b4a;
+    --r-gold: #f5b82e;
+    --r-pass: #34d399;
+    --r-busted: #ef4444;
+    --r-cyan: #38bdf8;
+    --r-border: rgba(247, 245, 240, 0.14);
+  }
+
   html,
   body,
   #root {
@@ -9,7 +24,8 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
-    background-color: #090b10;
+    background-color: #0a0b0d;
+    color: #f7f5f0;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   }
 }
@@ -19,28 +35,35 @@
 }
 
 .font-gta {
-  font-family: 'Barlow Condensed', 'Oswald', 'Outfit', sans-serif;
+  font-family: 'Barlow Condensed', 'Inter', sans-serif;
 }
 
-/* Subtle film grain & vignette helpers for GTA 6 Loading Screen */
+.font-impact {
+  font-family: 'Anton', 'Barlow Condensed', sans-serif;
+}
+
+.font-mono-tech {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Subtle 35mm film grain for Rockstar loading & editorial stages */
 .gta-loading-grain {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 0);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 0);
   background-size: 3px 3px;
 }
 
-/* PS5 selection ring shimmer */
+/* PS5 active tile selection border */
 @keyframes ps5-ring-pulse {
   0%, 100% {
     box-shadow:
-      0 0 0 2.5px rgba(255, 255, 255, 0.96),
-      0 0 24px rgba(255, 255, 255, 0.35),
-      0 18px 40px rgba(0, 0, 0, 0.65);
+      0 0 0 2px rgba(255, 255, 255, 0.96),
+      0 14px 36px rgba(0, 0, 0, 0.72);
   }
   50% {
     box-shadow:
-      0 0 0 3px rgba(255, 255, 255, 1),
-      0 0 34px rgba(255, 130, 195, 0.45),
-      0 18px 44px rgba(0, 0, 0, 0.7);
+      0 0 0 2.5px rgba(255, 255, 255, 1),
+      0 0 22px rgba(255, 255, 255, 0.28),
+      0 14px 36px rgba(0, 0, 0, 0.75);
   }
 }
 
@@ -61,6 +84,7 @@
   animation: ps5-sheen 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+/* Intro F★ metallic sweep (used by GTAIntroStage) */
 @keyframes text-metallic-sweep {
   0% {
     background-position: 160% 0;
@@ -86,4 +110,62 @@
   background-clip: text;
   color: transparent;
   animation: text-metallic-sweep 1.7s cubic-bezier(0.25, 1, 0.35, 1) 0.15s 1 forwards;
+}
+
+/* Authentic GTA GPS animated dashed route */
+@keyframes gps-dash {
+  to {
+    stroke-dashoffset: -36;
+  }
+}
+
+.gps-route-animated {
+  stroke-dasharray: 8 6;
+  animation: gps-dash 1.2s linear infinite;
+}
+
+/* Subtle police dispatch edge flash when BUSTED triggers */
+@keyframes police-flash-left {
+  0%, 49% {
+    opacity: 0.45;
+  }
+  50%, 100% {
+    opacity: 0.05;
+  }
+}
+
+@keyframes police-flash-right {
+  0%, 49% {
+    opacity: 0.05;
+  }
+  50%, 100% {
+    opacity: 0.45;
+  }
+}
+
+.busted-lightbar-left {
+  background: linear-gradient(90deg, rgba(225, 29, 72, 0.34) 0%, transparent 24%);
+  animation: police-flash-left 0.65s steps(1, end) infinite;
+}
+
+.busted-lightbar-right {
+  background: linear-gradient(270deg, rgba(37, 99, 235, 0.34) 0%, transparent 24%);
+  animation: police-flash-right 0.65s steps(1, end) infinite;
+}
+
+/* Minimal crisp scrollbar for dossier & slide viewport */
+.intel-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.intel-scroll::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.intel-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.intel-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 184, 46, 0.75);
 }

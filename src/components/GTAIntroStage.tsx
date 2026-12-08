@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { RotateCcw, Home, Volume2, VolumeX, Maximize2 } from 'lucide-react';
 import { RockstarStyleBadge } from './RockstarStyleBadge';
 import { soundEngine } from '../utils/soundEngine';
+import { loadingAudio } from '../utils/loadingAudio';
 import { mediaUrl } from '../utils/mediaUrl';
 
 interface GTAIntroStageProps {
@@ -128,6 +129,8 @@ export function GTAIntroStage({
         handleReplay();
       } else if (e.key === 'Enter' && onCompleteIntro) {
         e.preventDefault();
+        soundEngine.unlock();
+        loadingAudio.unlock();
         onCompleteIntro();
       }
     };
