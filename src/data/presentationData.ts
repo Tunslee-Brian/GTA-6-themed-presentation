@@ -1,3 +1,5 @@
+import { LOADING_CHARACTERS, type LoadingCharacter } from './loadingCharacters';
+
 export type SlideId =
   | 'briefing-hero'
   | 'briefing-roadmap'
@@ -29,6 +31,12 @@ export interface MissionConfig {
   previewLabel: string;
   summary: string;
   slides: SlideId[];
+  /** Crew member portrait bound to this mission for GTA 6 character-switch HUD */
+  characterId: 'minh-tuan' | 'bao-lam' | 'chi-thanh' | 'minh-quang';
+  /** Highlight full Group 6 crew ensemble alongside the lead portrait (e.g. finale) */
+  isCrewEnsemble?: boolean;
+  /** Short tactical action label shown on the GTA 6 Quick-Switch prompt */
+  switchTag: string;
 }
 
 export interface ChartDatum {
@@ -67,7 +75,7 @@ export interface WantedScenario {
   category: string;
   studentAction: string;
   verdict: 'acceptable' | 'unacceptable';
-  wantedStars: 0 | 5;
+  wantedStars: 0 | 5 | 6;
   stampTitle: string;
   statCitation: string;
   ethicalRule: string;
@@ -93,6 +101,8 @@ export interface FullIntelSection {
 }
 
 export const RESEARCH_META = {
+  group: 'Group 6',
+  institution: 'FPT University',
   title: 'Ethical AI Use in Academic Assignments',
   subtitle: 'FPT University Student Perception Research',
   researchQuestion:
@@ -112,13 +122,15 @@ export const MISSIONS: MissionConfig[] = [
     blipLetter: 'B',
     mapCoords: { x: 90.5, y: 44.8 },
     zoomOrigin: { xPct: 90.5, yPct: 44.8 },
-    accentHex: '#ff6b4a',
-    accentSecondaryHex: '#f5b82e',
+    accentHex: '#FF9B55',
+    accentSecondaryHex: '#FFB458',
     previewStat: 'n = 40',
     previewLabel: 'FPTU Survey Sample',
     summary:
       'Generative AI reshapes higher education at FPT University—defining the core inquiry into academic integrity.',
     slides: ['briefing-hero', 'briefing-roadmap'],
+    characterId: 'minh-tuan',
+    switchTag: 'OPEN BRIEF',
   },
   {
     id: 'red-line',
@@ -130,13 +142,15 @@ export const MISSIONS: MissionConfig[] = [
     blipLetter: 'R',
     mapCoords: { x: 70.0, y: 51.5 },
     zoomOrigin: { xPct: 70.0, yPct: 51.5 },
-    accentHex: '#38bdf8',
-    accentSecondaryHex: '#f5b82e',
+    accentHex: '#5EEAD4',
+    accentSecondaryHex: '#FFB458',
     previewStat: '82.5%',
     previewLabel: 'Human-Controlled AI Use',
     summary:
       'Students draw a clear boundary between AI-assisted ideation and blind automation, with 0% exempting AI from citation.',
     slides: ['chart-workflow', 'chart-citation'],
+    characterId: 'bao-lam',
+    switchTag: 'AUDIT LINE',
   },
   {
     id: 'heat-ethics',
@@ -148,13 +162,15 @@ export const MISSIONS: MissionConfig[] = [
     blipLetter: 'H',
     mapCoords: { x: 57.0, y: 72.2 },
     zoomOrigin: { xPct: 57.0, yPct: 72.2 },
-    accentHex: '#f5b82e',
-    accentSecondaryHex: '#ff6b4a',
+    accentHex: '#F36A78',
+    accentSecondaryHex: '#C9349B',
     previewStat: '71.8%',
     previewLabel: 'Reject Unethical AI Outputs',
     summary:
       'Data leaks (55%), IP risks (52.5%), and skill erosion (52.5%) top student fears—yet 71.8% actively defend ethical standards.',
     slides: ['chart-risks', 'chart-conflict'],
+    characterId: 'chi-thanh',
+    switchTag: 'SCAN ETHICS',
   },
   {
     id: 'system-gap',
@@ -166,13 +182,15 @@ export const MISSIONS: MissionConfig[] = [
     blipLetter: 'G',
     mapCoords: { x: 36.2, y: 71.2 },
     zoomOrigin: { xPct: 36.2, yPct: 71.2 },
-    accentHex: '#c084fc',
-    accentSecondaryHex: '#ff6b4a',
+    accentHex: '#C4B5FD',
+    accentSecondaryHex: '#FF9B55',
     previewStat: '62.5%',
     previewLabel: 'Policy-Practice Gap',
     summary:
       'While 35% praise current rules, 62.5% report abstract theory or "sink-or-swim" gaps lacking hands-on ethical scenarios.',
     slides: ['chart-readiness'],
+    characterId: 'minh-quang',
+    switchTag: 'SYSTEM GAP',
   },
   {
     id: 'verdict',
@@ -184,15 +202,23 @@ export const MISSIONS: MissionConfig[] = [
     blipLetter: 'V',
     mapCoords: { x: 82.8, y: 53.0 },
     zoomOrigin: { xPct: 82.8, yPct: 53.0 },
-    accentHex: '#f5b82e',
-    accentSecondaryHex: '#34d399',
+    accentHex: '#FFB458',
+    accentSecondaryHex: '#5EEAD4',
     previewStat: '0★ vs 5★',
     previewLabel: 'Live Ethics Simulator',
     summary:
       'Synthesizing the research answer, testing live student scenarios in the Wanted Level Simulator, and closing with action items.',
     slides: ['verdict-matrix', 'wanted-simulator', 'recommendations', 'mission-finale'],
+    characterId: 'minh-tuan',
+    isCrewEnsemble: true,
+    switchTag: 'FINAL VERDICT',
   },
 ];
+
+/** Look up the crew character bound to a mission (falls back safely to the first member). */
+export function getMissionCharacter(mission: MissionConfig): LoadingCharacter {
+  return LOADING_CHARACTERS.find((c) => c.id === mission.characterId) ?? LOADING_CHARACTERS[0];
+}
 
 export const SURVEY_CHARTS: Record<
   'workflow' | 'citation' | 'ethicalRisks' | 'moralConflict' | 'universityReadiness',
@@ -217,7 +243,7 @@ export const SURVEY_CHARTS: Record<
         shortLabel: 'AI Outlining + Independent Writing',
         percentage: 45.0,
         count: 18,
-        color: '#38bdf8',
+        color: '#5EEAD4',
         tag: 'ACCEPTABLE',
         insight:
           'Most popular approach (18/40): AI sparks direction, but the student owns all research and writing.',
@@ -229,7 +255,7 @@ export const SURVEY_CHARTS: Record<
         shortLabel: 'AI Draft/Code + Audit & Citation',
         percentage: 37.5,
         count: 15,
-        color: '#ff8a3d',
+        color: '#FFB458',
         tag: 'ACCEPTABLE',
         insight:
           'Co-pilot workflow (15/40): acceptable only when backed by rigorous review, editing, and full attribution.',
@@ -241,7 +267,7 @@ export const SURVEY_CHARTS: Record<
         shortLabel: 'Full AI Reliance & Blind Submit',
         percentage: 12.5,
         count: 5,
-        color: '#ff3b6b',
+        color: '#F36A78',
         tag: 'UNACCEPTABLE',
         insight:
           'Red-line violation (5/40): passive delegation without verification undermines academic integrity.',
@@ -252,7 +278,7 @@ export const SURVEY_CHARTS: Record<
         shortLabel: 'Zero AI / Self-Reliant Growth',
         percentage: 5.0,
         count: 2,
-        color: '#22c55e',
+        color: '#C4B5FD',
         tag: 'AI-FREE',
         insight:
           'Strict self-reliance (2/40): prioritizes unassisted cognitive conditioning over speed.',
@@ -276,7 +302,7 @@ export const SURVEY_CHARTS: Record<
         shortLabel: 'Core Ideas from AI',
         percentage: 47.5,
         count: 19,
-        color: '#38bdf8',
+        color: '#5EEAD4',
         tag: 'STRICT',
         insight:
           'Nearly half (19/40) enforce disclosure as soon as AI shapes the foundational thesis or outline.',
@@ -287,7 +313,7 @@ export const SURVEY_CHARTS: Record<
         shortLabel: 'Partial Content Generation',
         percentage: 30.0,
         count: 12,
-        color: '#ff8a3d',
+        color: '#FF9B55',
         tag: 'PARTIAL',
         insight:
           '12/40 require citation whenever AI directly generates paragraphs, snippets, or partial sections.',
@@ -298,7 +324,7 @@ export const SURVEY_CHARTS: Record<
         shortLabel: 'Entire Work Generated',
         percentage: 20.0,
         count: 8,
-        color: '#facc15',
+        color: '#FFB458',
         tag: 'FULL DRAFT',
         insight:
           '8/40 set the mandatory disclosure threshold at full-artifact AI generation.',
@@ -309,7 +335,7 @@ export const SURVEY_CHARTS: Record<
         shortLabel: 'Every Single AI Use',
         percentage: 2.5,
         count: 1,
-        color: '#c084fc',
+        color: '#C4B5FD',
         tag: 'ZERO-GAP',
         insight:
           '1/40 demands universal transparency regardless of how minor the AI assistance is.',
@@ -320,7 +346,7 @@ export const SURVEY_CHARTS: Record<
         shortLabel: 'No Citation Needed (Google Search)',
         percentage: 0.0,
         count: 0,
-        color: '#22c55e',
+        color: '#F36A78',
         tag: '0% CONSENSUS',
         insight:
           '0/40 agreed: students unanimously reject hiding AI behind the "just a search engine" excuse.',
@@ -345,7 +371,7 @@ export const SURVEY_CHARTS: Record<
         shortLabel: 'Leaking Personal / Sensitive Data',
         percentage: 55.0,
         count: 22,
-        color: '#ff3b6b',
+        color: '#C9349B',
         tag: '#1 CRITICAL',
         insight:
           'Top concern (22/40): pasting private credentials, client files, or internal datasets into public LLMs.',
@@ -356,7 +382,7 @@ export const SURVEY_CHARTS: Record<
         shortLabel: 'Intellectual Property Infringement',
         percentage: 52.5,
         count: 21,
-        color: '#ff8a3d',
+        color: '#F36A78',
         tag: 'TIED #2 HIGH',
         insight:
           'Tied second (21/40): unattributed reuse of copyrighted code, prose, or proprietary training outputs.',
@@ -367,7 +393,7 @@ export const SURVEY_CHARTS: Record<
         shortLabel: 'Losing Independent Thinking & Creativity',
         percentage: 52.5,
         count: 21,
-        color: '#c084fc',
+        color: '#FF9B55',
         tag: 'TIED #2 HIGH',
         insight:
           'Tied second (21/40): long-term cognitive atrophy from outsourcing deep analytical struggle.',
@@ -378,7 +404,7 @@ export const SURVEY_CHARTS: Record<
         shortLabel: 'Accepting AI Bias & Hallucinations',
         percentage: 40.0,
         count: 16,
-        color: '#38bdf8',
+        color: '#FFB458',
         tag: 'ELEVATED',
         insight:
           '16/40 warn against blindly trusting plausible-sounding fabrications or algorithmic bias.',
@@ -404,7 +430,7 @@ export const SURVEY_CHARTS: Record<
         shortLabel: 'Analyze Risks & Modify Ethically',
         percentage: 41.0,
         count: 16,
-        color: '#22c55e',
+        color: '#5EEAD4',
         tag: 'ETHICAL',
         insight:
           'Leading response (16/39): combine engineering judgment with ethical refactoring.',
@@ -415,7 +441,7 @@ export const SURVEY_CHARTS: Record<
         shortLabel: 'Reject AI & Rebuild from Scratch',
         percentage: 30.8,
         count: 12,
-        color: '#38bdf8',
+        color: '#C4B5FD',
         tag: 'ETHICAL',
         insight:
           'Principled stance (12/39): zero tolerance for solutions that violate design or moral standards.',
@@ -426,7 +452,7 @@ export const SURVEY_CHARTS: Record<
         shortLabel: 'Ignore Ethics for Fast Output',
         percentage: 17.9,
         count: 7,
-        color: '#ff3b6b',
+        color: '#F36A78',
         tag: 'HIGH HEAT',
         insight:
           'Warning minority (7/39): deadline pressure tempts shortcuts around ethical guardrails.',
@@ -437,7 +463,7 @@ export const SURVEY_CHARTS: Record<
         shortLabel: 'Defer to Majority / Instructor',
         percentage: 10.3,
         count: 4,
-        color: '#facc15',
+        color: '#FFB458',
         tag: 'PASSIVE',
         insight:
           'Uncertain group (4/39): depends on external authority rather than personal ethical conviction.',
@@ -462,7 +488,7 @@ export const SURVEY_CHARTS: Record<
         shortLabel: 'Theory-Only / Lacks Real Cases',
         percentage: 42.5,
         count: 17,
-        color: '#ff8a3d',
+        color: '#FF9B55',
         tag: 'SYSTEM GAP',
         insight:
           'Plurality verdict (17/40): students hear warnings, yet lack concrete case-study drills.',
@@ -473,7 +499,7 @@ export const SURVEY_CHARTS: Record<
         shortLabel: 'Well-Integrated with Clear Rules',
         percentage: 35.0,
         count: 14,
-        color: '#38bdf8',
+        color: '#5EEAD4',
         tag: 'SOLID BASE',
         insight:
           'Positive foundation (14/40): existing regulations establish clear baseline expectations.',
@@ -484,7 +510,7 @@ export const SURVEY_CHARTS: Record<
         shortLabel: 'Underemphasized ("Sink or Swim")',
         percentage: 20.0,
         count: 8,
-        color: '#ff3b6b',
+        color: '#F36A78',
         tag: 'SYSTEM GAP',
         insight:
           '8/40 feel unguided when navigating nuanced real-world AI dilemmas in projects.',
@@ -495,7 +521,7 @@ export const SURVEY_CHARTS: Record<
         shortLabel: 'Unnecessary (Personal Self-Control)',
         percentage: 2.5,
         count: 1,
-        color: '#22c55e',
+        color: '#C4B5FD',
         tag: 'MINORITY',
         insight:
           'Only 1/40 believes institutions should stay out of AI ethics education completely.',
@@ -604,7 +630,7 @@ export const WANTED_SCENARIOS: WantedScenario[] = [
     studentAction:
       'Pastes real enterprise internship datasets, API keys, and classmates’ personal emails into a public AI chat to debug a capstone dashboard.',
     verdict: 'unacceptable',
-    wantedStars: 5,
+    wantedStars: 6,
     stampTitle: 'BUSTED',
     statCitation: '#1 Ethical Risk flagged by 55.0% of respondents (Chart 3)',
     ethicalRule: 'CONFIDENTIAL DATA LEAKAGE',
@@ -634,7 +660,7 @@ export const WANTED_SCENARIOS: WantedScenario[] = [
     studentAction:
       'Uses Claude to draft two core literature review sections, swaps a few synonyms, and submits with no AI disclosure—"like using Google Search."',
     verdict: 'unacceptable',
-    wantedStars: 5,
+    wantedStars: 6,
     stampTitle: 'BUSTED',
     statCitation: '0.0% accept "No citation needed" (Chart 2) • 100% demand disclosure',
     ethicalRule: 'CONCEALED AI CONTRIBUTION',
@@ -651,7 +677,7 @@ export const RECOMMENDATIONS: RecommendationItem[] = [
     metricBadge: 'Closes 47.5% / 100% Citation Need',
     description:
       'Publish clear, subject-by-subject AI disclosure templates (for essays, coding labs, and capstones) so students know exactly when and how to cite.',
-    accentHex: '#38bdf8',
+    accentHex: '#5EEAD4',
   },
   {
     code: 'ACTION 02',
@@ -660,7 +686,7 @@ export const RECOMMENDATIONS: RecommendationItem[] = [
     metricBadge: 'Bridges 62.5% Training Gap',
     description:
       'Replace abstract policy warnings with real-world ethical dilemma drills: auditing biased outputs, protecting sensitive data, and refactoring flawed AI code.',
-    accentHex: '#ff8a3d',
+    accentHex: '#FF9B55',
   },
   {
     code: 'ACTION 03',
@@ -669,7 +695,7 @@ export const RECOMMENDATIONS: RecommendationItem[] = [
     metricBadge: 'Protects 52.5% Skill Integrity',
     description:
       'Shift evaluation toward oral defenses, iterative commit histories, and critical reasoning checks—rewarding authentic student mastery over polished final files.',
-    accentHex: '#22c55e',
+    accentHex: '#F36A78',
   },
 ];
 

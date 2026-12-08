@@ -27,6 +27,16 @@ export interface LoadingCharacter {
   /** Vice City accent gradient/glow tailored to each artwork */
   accentHex: string;
   accentSecondaryHex: string;
+  /** Focus point (CSS object-position) for zoomed roster portrait thumbnails */
+  avatarObjectPosition: string;
+  /** Short category badge displayed in the Crew Role Showcase */
+  projectRoleBadge: string;
+  /** Real academic/project team role displayed in the Crew Role Showcase */
+  projectRole: string;
+  /** Concise summary of the member's ownership in Group 6 */
+  projectSummary: string;
+  /** Key deliverables / tasks contributed to the project */
+  contributions: string[];
 }
 
 export const LOADING_SLIDE_DURATION_MS = 7800;
@@ -48,8 +58,18 @@ export const LOADING_CHARACTERS: LoadingCharacter[] = [
       fgTo: { x: '-1.2%', y: '-0.4%', scale: 1.06 },
     },
     captionAlign: 'left',
-    accentHex: '#ff8a3d',
-    accentSecondaryHex: '#ff4fa3',
+    accentHex: '#FF9B55',
+    accentSecondaryHex: '#C9349B',
+    avatarObjectPosition: '58% 12%',
+    projectRoleBadge: '01 // TEAM LEAD',
+    projectRole: 'Team Leader & Web Architect',
+    projectSummary:
+      'Directed project vision, interactive GTA VI web architecture, and final integration across all research missions.',
+    contributions: [
+      'Designed PS5 & GTA VI interactive presentation experience',
+      'Coordinated survey milestones, timeline & team alignment',
+      'Synthesized final verdict framework & institutional roadmap',
+    ],
   },
   {
     id: 'bao-lam',
@@ -67,8 +87,18 @@ export const LOADING_CHARACTERS: LoadingCharacter[] = [
       fgTo: { x: '1.4%', y: '-0.5%', scale: 1.06 },
     },
     captionAlign: 'left',
-    accentHex: '#38bdf8',
-    accentSecondaryHex: '#ff5ea8',
+    accentHex: '#5EEAD4',
+    accentSecondaryHex: '#F36A78',
+    avatarObjectPosition: '53% 14%',
+    projectRoleBadge: '02 // RESEARCH & DATA',
+    projectRole: 'Survey Lead & Data Analyst',
+    projectSummary:
+      'Led FPT University student survey distribution (n = 40) and quantified behavioral boundaries around AI workflows.',
+    contributions: [
+      'Designed 5-chart questionnaire on AI use & citation ethics',
+      'Cleaned and analyzed n = 40 / n = 39 student responses',
+      'Authored Chart 1–2 insights on human control & disclosure',
+    ],
   },
   {
     id: 'chi-thanh',
@@ -86,8 +116,18 @@ export const LOADING_CHARACTERS: LoadingCharacter[] = [
       fgTo: { x: '-1.3%', y: '-0.5%', scale: 1.065 },
     },
     captionAlign: 'left',
-    accentHex: '#ff4fa3',
-    accentSecondaryHex: '#facc15',
+    accentHex: '#F36A78',
+    accentSecondaryHex: '#FFB458',
+    avatarObjectPosition: '50% 13%',
+    projectRoleBadge: '03 // ETHICS & CONTENT',
+    projectRole: 'Ethics Researcher & Content Strategist',
+    projectSummary:
+      'Investigated ethical risk patterns, privacy/IP trade-offs, and the 62.5% university curriculum readiness gap.',
+    contributions: [
+      'Compiled full academic literature & policy context report',
+      'Analyzed data privacy (55%), IP & moral conflict findings',
+      'Crafted Wanted Level Simulator scenarios & ethical rules',
+    ],
   },
   {
     id: 'minh-quang',
@@ -105,7 +145,17 @@ export const LOADING_CHARACTERS: LoadingCharacter[] = [
       fgTo: { x: '1.5%', y: '-0.4%', scale: 1.06 },
     },
     captionAlign: 'right',
-    accentHex: '#c084fc',
-    accentSecondaryHex: '#f59e0b',
+    accentHex: '#C4B5FD',
+    accentSecondaryHex: '#FF9B55',
+    avatarObjectPosition: '41% 13%',
+    projectRoleBadge: '04 // VISUALS & DELIVERY',
+    projectRole: 'Visual Designer & Presenter',
+    projectSummary:
+      'Shaped visual storytelling, character asset direction, and live classroom presentation flow & Q&A defense.',
+    contributions: [
+      'Directed visual assets, character staging & Vice City aesthetic',
+      'Structured mission slide pacing for live classroom projection',
+      'Led live demo walkthrough & interactive audience polling',
+    ],
   },
 ];

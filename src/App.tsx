@@ -4,27 +4,38 @@ import { PS5Home } from './components/PS5Home';
 import { PS5LaunchTransition } from './components/PS5LaunchTransition';
 import { GTAIntroStage } from './components/GTAIntroStage';
 import { GTALoadingStage } from './components/GTALoadingStage';
+import { GTAOpeningTitlesStage } from './components/GTAOpeningTitlesStage';
 import { PresentationStage } from './components/presentation/PresentationStage';
 import { soundEngine } from './utils/soundEngine';
 import { loadingAudio } from './utils/loadingAudio';
 
-type AppStage = 'ps5-home' | 'ps5-launching' | 'gta-intro' | 'gta-loading' | 'presentation';
+type AppStage =
+  | 'ps5-home'
+  | 'ps5-launching'
+  | 'gta-intro'
+  | 'gta-loading'
+  | 'topic-titles'
+  | 'presentation';
 
 export function App() {
   const [stage, setStage] = useState<AppStage>('ps5-home');
+  const [presentationInitialView, setPresentationInitialView] = useState<'map' | 'crew'>('map');
   const [muted, setMuted] = useState(false);
   const [loadingAudioBlocked, setLoadingAudioBlocked] = useState(false);
   const mutedRef = useRef(muted);
 
-  // Preload loading theme early so playback starts instantaneously on stage entry
+  // Preload loading theme & Mission Passed SFX early for zero-latency playback
   useEffect(() => {
     loadingAudio.preload();
+    soundEngine.preloadMissionPassedSFX();
   }, []);
 
-  // Manage loading theme lifecycle & smooth ducking across gta-loading -> presentation
+  // Manage loading theme lifecycle & smooth ducking across gta-loading -> topic-titles -> presentation
   useEffect(() => {
     if (stage === 'gta-loading') {
       loadingAudio.start(mutedRef.current, setLoadingAudioBlocked, 0.85);
+    } else if (stage === 'topic-titles') {
+      loadingAudio.start(mutedRef.current, setLoadingAudioBlocked, 0.42);
     } else if (stage === 'presentation') {
       loadingAudio.start(mutedRef.current, setLoadingAudioBlocked, 0.18);
     } else {
@@ -54,12 +65,21 @@ export function App() {
   const handleLaunchGame = useCallback(() => {
     soundEngine.unlock();
     loadingAudio.unlock();
+    setPresentationInitialView('map');
     setStage('ps5-launching');
   }, []);
 
   const handleDirectLaunchPresentation = useCallback(() => {
     soundEngine.unlock();
     loadingAudio.unlock();
+    setPresentationInitialView('map');
+    setStage('presentation');
+  }, []);
+
+  const handleDirectLaunchCrew = useCallback(() => {
+    soundEngine.unlock();
+    loadingAudio.unlock();
+    setPresentationInitialView('crew');
     setStage('presentation');
   }, []);
 
@@ -106,6 +126,7 @@ export function App() {
             onToggleFullscreen={toggleFullscreen}
             onLaunchGame={handleLaunchGame}
             onDirectLaunchPresentation={handleDirectLaunchPresentation}
+            onDirectLaunchCrew={handleDirectLaunchCrew}
           />
         )}
 
@@ -141,13 +162,28 @@ export function App() {
               soundEngine.playNavTick();
               setStage('ps5-home');
             }}
-            onCompleteLoading={() => setStage('presentation')}
+            onCompleteLoading={() => setStage('topic-titles')}
+          />
+        )}
+
+        {stage === 'topic-titles' && (
+          <GTAOpeningTitlesStage
+            key="topic-titles"
+            muted={muted}
+            onToggleMute={toggleMute}
+            onToggleFullscreen={toggleFullscreen}
+            onBackToPS5={() => {
+              soundEngine.playNavTick();
+              setStage('ps5-home');
+            }}
+            onComplete={() => setStage('presentation')}
           />
         )}
 
         {stage === 'presentation' && (
           <PresentationStage
-            key="presentation"
+            key={`presentation-${presentationInitialView}`}
+            initialViewMode={presentationInitialView}
             muted={muted}
             onToggleMute={toggleMute}
             onToggleFullscreen={toggleFullscreen}

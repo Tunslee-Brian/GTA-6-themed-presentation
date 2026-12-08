@@ -1,30 +1,54 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Check, CornerDownLeft, Crosshair, Maximize, Minus, Plus } from 'lucide-react';
-import { MISSIONS, RESEARCH_META, type MissionConfig } from '../../data/presentationData';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  CornerDownLeft,
+  Crosshair,
+  Lock,
+  Maximize,
+  Minus,
+  Plus,
+} from 'lucide-react';
+import {
+  MISSIONS,
+  RESEARCH_META,
+  getMissionCharacter,
+} from '../../data/presentationData';
 import { soundEngine } from '../../utils/soundEngine';
 import { mediaUrl } from '../../utils/mediaUrl';
+import {
+  GTA6SatelliteRenderer,
+  LEONIDA_BASE_H,
+  LEONIDA_BASE_W,
+  preloadLeonidaMapTexture,
+} from '../../utils/gta6ShaderRenderer';
+import {
+  clampMapCamera,
+  clampOverviewCamera,
+  computePaneMetrics,
+  pctToWorld,
+  type CameraState,
+} from '../../utils/leonidaMapCamera';
+import type { MapCameraSnapshot } from './GTA6SwitchOverlay';
+import { MissionCharacterPortrait } from './MissionCharacterPortrait';
+import { LeonidaPursuitLayer } from './LeonidaPursuitLayer';
+import type { WantedLevel } from '../../data/wantedSystem';
 
 interface LeonidaMapHubProps {
   focusedIndex: number;
   completedMissions: string[];
-  deployingMission: MissionConfig | null;
-  justPassedMission: MissionConfig | null;
+  wantedStars: WantedLevel;
+  hideChrome?: boolean;
+  initialCenterPct?: { x: number; y: number };
   onFocusMission: (index: number) => void;
   onDeployMission: (index: number) => void;
+  onCameraChange?: (snapshot: MapCameraSnapshot) => void;
 }
 
-const MAP_IMG_W = 3328;
-const MAP_IMG_H = 4608;
-const BASE_W = 1000;
-const BASE_H = (BASE_W * MAP_IMG_H) / MAP_IMG_W; // ~1384.615
-
-function pctToWorld(xPct: number, yPct: number): { x: number; y: number } {
-  return {
-    x: (xPct / 100) * BASE_W,
-    y: (yPct / 100) * BASE_H,
-  };
-}
+const BASE_W = LEONIDA_BASE_W;
+const BASE_H = LEONIDA_BASE_H;
 
 function buildPathFromPcts(pts: [number, number][]): string {
   return pts
@@ -35,11 +59,7 @@ function buildPathFromPcts(pts: [number, number][]): string {
     .join(' ');
 }
 
-/**
- * Road- & causeway-aligned GPS paths traced along real highways of the crawled Leonida map.
- */
 const GPS_LEGS: string[] = [
-  // 01 Vice Beach (90.5, 44.8) -> North Causeway -> Downtown Vice (70.0, 51.5)
   buildPathFromPcts([
     [90.5, 44.8],
     [88.2, 44.3],
@@ -48,7 +68,6 @@ const GPS_LEGS: string[] = [
     [72.2, 48.0],
     [70.0, 51.5],
   ]),
-  // 02 Downtown Vice (70.0, 51.5) -> Vice Interstate South -> Southside / Neon District (57.0, 72.2)
   buildPathFromPcts([
     [70.0, 51.5],
     [70.1, 56.5],
@@ -57,7 +76,6 @@ const GPS_LEGS: string[] = [
     [60.2, 70.4],
     [57.0, 72.2],
   ]),
-  // 03 Southside (57.0, 72.2) -> Grassrivers Corridor -> Leonida Bay Coast (36.2, 71.2)
   buildPathFromPcts([
     [57.0, 72.2],
     [54.5, 69.8],
@@ -66,7 +84,6 @@ const GPS_LEGS: string[] = [
     [40.8, 67.5],
     [36.2, 71.2],
   ]),
-  // 04 Leonida Bay Coast (36.2, 71.2) -> East-West Expressway -> Starfish Island Bridge (82.8, 53.0)
   buildPathFromPcts([
     [36.2, 71.2],
     [40.8, 67.5],
@@ -102,34 +119,68 @@ const LEONIDA_LABELS: PlaceLabel[] = [
   { name: 'MILE ZERO', xPct: 24.3, yPct: 91.2, tier: 'district' },
 ];
 
-interface CameraState {
-  scale: number;
-  tx: number;
-  ty: number;
-}
-
 /**
- * Authentic Rockstar Pause Menu + Crawled High-Resolution Leonida Interactive Map.
+ * 100% Full-Bleed Leonida Interactive Map with Floating Frosted-Glass Mission Rail
+ * and minimal bottom-right map controls.
  */
 export function LeonidaMapHub({
   focusedIndex,
   completedMissions,
-  deployingMission,
-  justPassedMission,
+  wantedStars,
+  hideChrome = false,
+  initialCenterPct = { x: 56.5, y: 56.0 },
   onFocusMission,
   onDeployMission,
+  onCameraChange,
 }: LeonidaMapHubProps) {
+  const pursuitAnchorCoords = useMemo(() => {
+    const lastCompletedId = completedMissions[completedMissions.length - 1];
+    const lastCompleted = lastCompletedId
+      ? MISSIONS.find((m) => m.id === lastCompletedId)
+      : undefined;
+    return lastCompleted?.mapCoords ?? { x: 70.0, y: 51.5 };
+  }, [completedMissions]);
+
   const focusedMission = MISSIONS[focusedIndex];
-  const isDeploying = Boolean(deployingMission);
+  const focusedCharacter = getMissionCharacter(focusedMission);
+  const isMissionUnlocked = useCallback(
+    (idx: number) => idx === 0 || completedMissions.includes(MISSIONS[idx - 1]?.id ?? ''),
+    [completedMissions],
+  );
+  const isFocusedUnlocked = isMissionUnlocked(focusedIndex);
 
   const paneRef = useRef<HTMLDivElement | null>(null);
-  const [paneSize, setPaneSize] = useState({ width: 1080, height: 760 });
+  const mapCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const mapRendererRef = useRef<GTA6SatelliteRenderer | null>(null);
+  const mapImageReadyRef = useRef(false);
+  const [mapGlReady, setMapGlReady] = useState(false);
+  const [paneSize, setPaneSize] = useState({ width: 0, height: 0, left: 0, top: 0 });
   const [camera, setCamera] = useState<CameraState>({ scale: 1.0, tx: 0, ty: 0 });
   const cameraRef = useRef<CameraState>({ scale: 1.0, tx: 0, ty: 0 });
 
   const commitCamera = useCallback((next: CameraState) => {
     cameraRef.current = next;
     setCamera(next);
+  }, []);
+
+  const renderMapCanvas = useCallback((cam: CameraState, w: number, h: number) => {
+    const renderer = mapRendererRef.current;
+    if (!renderer || !mapImageReadyRef.current || w <= 0 || h <= 0) return;
+    renderer.render({
+      centerU: (w / 2 - cam.tx) / (cam.scale * BASE_W),
+      centerV: (h / 2 - cam.ty) / (cam.scale * BASE_H),
+      uvSpanX: w / (cam.scale * BASE_W),
+      velX: 0,
+      velY: 0,
+      rollRad: 0,
+      tilt: 0,
+      aberration: 0,
+      radialBlur: 0,
+      warmTint: 0,
+      exposureBoost: 0,
+      vignette: 0,
+      sharpen: 0.85,
+    });
   }, []);
 
   const animRafRef = useRef<number | null>(null);
@@ -145,48 +196,24 @@ export function LeonidaMapHub({
   } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
-  const metrics = useMemo(() => {
-    const w = Math.max(320, paneSize.width);
-    const h = Math.max(240, paneSize.height);
-    const fullScale = Math.min((w - 28) / BASE_W, (h - 28) / BASE_H);
-    const metroScale = Math.max(fullScale * 1.72, (w * 0.94) / BASE_W);
-    const minScale = fullScale * 0.88;
-    const maxScale = Math.max(metroScale * 2.4, fullScale * 4.5);
-    return { w, h, fullScale, metroScale, minScale, maxScale };
-  }, [paneSize.height, paneSize.width]);
+  const metrics = useMemo(
+    () => computePaneMetrics(paneSize.width, paneSize.height),
+    [paneSize.height, paneSize.width],
+  );
 
   const clampCamera = useCallback(
-    (next: CameraState): CameraState => {
-      const scale = Math.max(metrics.minScale, Math.min(metrics.maxScale, next.scale));
-      const mapW = BASE_W * scale;
-      const mapH = BASE_H * scale;
-
-      let tx = next.tx;
-      let ty = next.ty;
-
-      if (mapW <= metrics.w) {
-        tx = (metrics.w - mapW) / 2;
-      } else {
-        tx = Math.min(0, Math.max(metrics.w - mapW, tx));
-      }
-
-      if (mapH <= metrics.h) {
-        ty = (metrics.h - mapH) / 2;
-      } else {
-        ty = Math.min(0, Math.max(metrics.h - mapH, ty));
-      }
-
-      return { scale, tx, ty };
-    },
+    (next: CameraState): CameraState => clampMapCamera(next, metrics),
     [metrics],
   );
 
   const centerOnPct = useCallback(
     (xPct: number, yPct: number, scale: number): CameraState => {
       const world = pctToWorld(xPct, yPct);
+      // Slight rightward optical balance on wide desktop screens so pins clear the floating left rail
+      const railShiftX = metrics.w >= 1024 ? 130 : 0;
       return clampCamera({
         scale,
-        tx: metrics.w / 2 - world.x * scale,
+        tx: (metrics.w + railShiftX) / 2 - world.x * scale,
         ty: metrics.h / 2 - world.y * scale,
       });
     },
@@ -223,15 +250,45 @@ export function LeonidaMapHub({
     [clampCamera, commitCamera],
   );
 
-  // Measure map viewport container
   useEffect(() => {
+    const canvas = mapCanvasRef.current;
+    if (!canvas) return;
+
+    const renderer = new GTA6SatelliteRenderer(canvas);
+    mapRendererRef.current = renderer;
+    let disposed = false;
+
+    preloadLeonidaMapTexture()
+      .then((img) => {
+        if (disposed) return;
+        renderer.setMapImage(img);
+        mapImageReadyRef.current = true;
+        setMapGlReady(true);
+      })
+      .catch(() => {});
+
+    return () => {
+      disposed = true;
+      mapImageReadyRef.current = false;
+      renderer.dispose();
+      mapRendererRef.current = null;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
     const el = paneRef.current;
     if (!el) return;
 
     const update = () => {
       const rect = el.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
-        setPaneSize({ width: rect.width, height: rect.height });
+        mapRendererRef.current?.resize(rect.width, rect.height);
+        setPaneSize({
+          width: rect.width,
+          height: rect.height,
+          left: rect.left,
+          top: rect.top,
+        });
       }
     };
     update();
@@ -244,24 +301,63 @@ export function LeonidaMapHub({
     };
   }, []);
 
-  // Frame Central/South Leonida metro sector once dimensions settle
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (paneSize.width <= 0 || paneSize.height <= 0) return;
     if (!initializedRef.current) {
       initializedRef.current = true;
-      commitCamera(centerOnPct(64.0, 58.0, metrics.metroScale));
+      const world = pctToWorld(initialCenterPct.x, initialCenterPct.y);
+      commitCamera(
+        clampOverviewCamera(
+          {
+            scale: metrics.metroScale,
+            tx: metrics.w / 2 - world.x * metrics.metroScale,
+            ty: metrics.h / 2 - world.y * metrics.metroScale,
+          },
+          metrics,
+        ),
+      );
+    } else {
+      commitCamera(clampCamera(cameraRef.current));
     }
-  }, [centerOnPct, commitCamera, metrics.metroScale, paneSize.height, paneSize.width]);
+  }, [
+    clampCamera,
+    commitCamera,
+    initialCenterPct.x,
+    initialCenterPct.y,
+    metrics,
+    paneSize.height,
+    paneSize.width,
+  ]);
 
-  // Smooth zoom-in onto target mission when deploying
+  useLayoutEffect(() => {
+    if (paneSize.width <= 0 || paneSize.height <= 0) return;
+    mapRendererRef.current?.resize(paneSize.width, paneSize.height);
+    renderMapCanvas(camera, metrics.w, metrics.h);
+  }, [camera, mapGlReady, metrics.h, metrics.w, paneSize.height, paneSize.width, renderMapCanvas]);
+
   useEffect(() => {
-    if (!deployingMission) return;
-    const targetScale = Math.min(metrics.maxScale, Math.max(metrics.metroScale * 1.75, 1.55));
-    animateCameraTo(
-      centerOnPct(deployingMission.mapCoords.x, deployingMission.mapCoords.y, targetScale),
-      480,
-    );
-  }, [animateCameraTo, centerOnPct, deployingMission, metrics.maxScale, metrics.metroScale]);
+    if (paneSize.width <= 0 || paneSize.height <= 0) return;
+    onCameraChange?.({
+      scale: camera.scale,
+      tx: camera.tx,
+      ty: camera.ty,
+      paneWidth: metrics.w,
+      paneHeight: metrics.h,
+      paneLeft: paneSize.left,
+      paneTop: paneSize.top,
+    });
+  }, [
+    camera.scale,
+    camera.tx,
+    camera.ty,
+    metrics.h,
+    metrics.w,
+    onCameraChange,
+    paneSize.height,
+    paneSize.left,
+    paneSize.top,
+    paneSize.width,
+  ]);
 
   const handleZoomBy = useCallback(
     (factor: number) => {
@@ -284,19 +380,25 @@ export function LeonidaMapHub({
 
   const handleFocusActive = useCallback(() => {
     soundEngine.playMapPing();
-    const targetScale = Math.min(metrics.maxScale, Math.max(metrics.metroScale * 1.32, 1.25));
+    const targetScale = Math.min(metrics.maxScale, Math.max(metrics.metroScale * 1.25, 1.15));
     animateCameraTo(
       centerOnPct(focusedMission.mapCoords.x, focusedMission.mapCoords.y, targetScale),
       400,
     );
-  }, [animateCameraTo, centerOnPct, focusedMission.mapCoords.x, focusedMission.mapCoords.y, metrics.maxScale, metrics.metroScale]);
+  }, [
+    animateCameraTo,
+    centerOnPct,
+    focusedMission.mapCoords.x,
+    focusedMission.mapCoords.y,
+    metrics.maxScale,
+    metrics.metroScale,
+  ]);
 
   const handleFullMap = useCallback(() => {
     soundEngine.playMapZoomOut();
     animateCameraTo(centerOnPct(50.0, 50.0, metrics.fullScale), 400);
   }, [animateCameraTo, centerOnPct, metrics.fullScale]);
 
-  // Wheel zoom around cursor
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     e.preventDefault();
     if (animRafRef.current !== null) {
@@ -322,10 +424,9 @@ export function LeonidaMapHub({
     );
   };
 
-  // Drag pan
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
-    if ((e.target as HTMLElement).closest('button')) return;
+    if ((e.target as HTMLElement).closest('button, aside')) return;
 
     if (animRafRef.current !== null) {
       cancelAnimationFrame(animRafRef.current);
@@ -377,7 +478,6 @@ export function LeonidaMapHub({
     }
   };
 
-  // Keyboard shortcut Z to toggle focus / full island
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -395,129 +495,8 @@ export function LeonidaMapHub({
   }, [handleFocusActive, handleFullMap, metrics.fullScale]);
 
   return (
-    <div className="relative w-full h-full bg-[#0a0b0d] flex flex-col lg:flex-row overflow-hidden">
-      {/* LEFT PANEL: Authentic GTA Pause Menu Mission List & Brief */}
-      <aside className="w-full lg:w-[356px] xl:w-[392px] shrink-0 bg-[#0d0f13] border-b lg:border-b-0 lg:border-r border-white/15 flex flex-col justify-between z-20">
-        {/* Top Research Context */}
-        <div className="px-5 py-3.5 border-b border-white/12 bg-[#101318]">
-          <div className="flex items-center justify-between text-[10px] font-mono-tech tracking-[0.18em] uppercase text-[#f5b82e]">
-            <span>Central Research Question</span>
-            <span className="text-white/50">n = {RESEARCH_META.sampleSize}</span>
-          </div>
-          <p className="mt-1.5 text-[13px] font-medium text-[#f4efe6] leading-snug">
-            “{RESEARCH_META.researchQuestion}”
-          </p>
-        </div>
-
-        {/* 5 Mission Rows — Rockstar Solid Focus Invert */}
-        <div className="flex-1 flex flex-col divide-y divide-white/10 overflow-y-auto intel-scroll">
-          {MISSIONS.map((mission, idx) => {
-            const isFocused = idx === focusedIndex;
-            const isPassed = completedMissions.includes(mission.id);
-
-            return (
-              <button
-                key={mission.id}
-                type="button"
-                onMouseEnter={() => {
-                  if (idx !== focusedIndex) {
-                    soundEngine.playMapPing();
-                    onFocusMission(idx);
-                  }
-                }}
-                onClick={() => onDeployMission(idx)}
-                className={`relative w-full text-left px-5 py-3 cursor-pointer flex items-center justify-between gap-3 ${
-                  isFocused
-                    ? 'bg-[#f4efe6] text-[#0a0b0d]'
-                    : 'bg-transparent text-white/85 hover:bg-white/[0.04]'
-                }`}
-              >
-                {isFocused && (
-                  <span
-                    className="absolute left-0 top-0 bottom-0 w-1"
-                    style={{ backgroundColor: mission.accentHex }}
-                  />
-                )}
-
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`font-mono-tech text-[11px] font-bold ${
-                        isFocused ? 'text-[#0a0b0d]/65' : 'text-white/45'
-                      }`}
-                    >
-                      {mission.number}
-                    </span>
-                    <span className="font-gta font-extrabold text-lg sm:text-xl uppercase tracking-wide leading-none truncate">
-                      {mission.title}
-                    </span>
-                  </div>
-                  <div
-                    className={`mt-1 text-[11px] truncate ${
-                      isFocused ? 'text-[#0a0b0d]/70 font-medium' : 'text-white/50'
-                    }`}
-                  >
-                    {mission.district} — {mission.subtitle}
-                  </div>
-                </div>
-
-                <div className="shrink-0 flex flex-col items-end gap-1">
-                  <span
-                    className={`font-mono-tech text-xs font-bold tabular-nums ${
-                      isFocused ? 'text-[#0a0b0d]' : 'text-[#f5b82e]'
-                    }`}
-                  >
-                    {mission.previewStat}
-                  </span>
-                  {isPassed ? (
-                    <span
-                      className={`inline-flex items-center gap-1 text-[9px] font-mono-tech font-bold uppercase tracking-wider px-1.5 py-0.5 ${
-                        isFocused
-                          ? 'bg-[#0a0b0d] text-[#34d399]'
-                          : 'bg-[#34d399]/15 text-[#34d399]'
-                      }`}
-                    >
-                      <Check className="w-2.5 h-2.5 stroke-[3]" />
-                      Passed
-                    </span>
-                  ) : (
-                    <span
-                      className={`text-[9px] font-mono-tech uppercase tracking-wider ${
-                        isFocused ? 'text-[#0a0b0d]/55' : 'text-white/35'
-                      }`}
-                    >
-                      {mission.slides.length} {mission.slides.length === 1 ? 'slide' : 'slides'}
-                    </span>
-                  )}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Selected Mission Dossier Brief & Launch CTA */}
-        <div className="p-5 border-t border-white/15 bg-[#101217]">
-          <div className="flex items-center justify-between gap-4 text-[10px] font-mono-tech tracking-[0.14em] uppercase text-white/55 mb-1.5">
-            <span className="truncate">
-              {focusedMission.code} // {focusedMission.district}
-            </span>
-            <span className="text-[#f4efe6] font-bold shrink-0">{focusedMission.previewStat}</span>
-          </div>
-
-          <p className="text-xs text-white/75 leading-relaxed mb-4">{focusedMission.summary}</p>
-
-          <button
-            type="button"
-            onClick={() => onDeployMission(focusedIndex)}
-            className="w-full py-2.5 px-4 bg-[#f5b82e] hover:bg-[#f4efe6] text-[#0a0b0d] font-gta font-extrabold text-base tracking-[0.16em] uppercase transition-colors flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <span>Start Mission</span>
-            <CornerDownLeft className="w-4 h-4 stroke-[2.5]" />
-          </button>
-        </div>
-      </aside>
-
-      {/* RIGHT PANE: Real Crawled Leonida Map Texture with Smooth Pan & Zoom */}
+    <div className="relative w-full h-full bg-[#2f90af] overflow-hidden">
+      {/* 100% FULL-BLEED MAP CANVAS */}
       <div
         ref={paneRef}
         onWheel={handleWheel}
@@ -525,11 +504,16 @@ export function LeonidaMapHub({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        className={`relative flex-1 min-h-0 bg-[#2c87a5] overflow-hidden select-none touch-none ${
+        className={`absolute inset-0 w-full h-full overflow-hidden select-none touch-none ${
           isDragging ? 'cursor-grabbing' : 'cursor-grab'
         }`}
       >
-        {/* GPU-Transformed Map Texture + Road-Aligned SVG GPS Layer */}
+        <canvas
+          ref={mapCanvasRef}
+          style={{ opacity: mapGlReady ? 1 : 0 }}
+          className="pointer-events-none absolute inset-0 w-full h-full block"
+        />
+
         <div
           style={{
             width: `${BASE_W}px`,
@@ -539,12 +523,14 @@ export function LeonidaMapHub({
           }}
           className="absolute top-0 left-0 will-change-transform pointer-events-none"
         >
-          <img
-            src={mediaUrl('media/leonida-map.webp')}
-            alt="Leonida Satellite Cartography Map"
-            draggable={false}
-            className="w-full h-full block select-none"
-          />
+          {!mapGlReady && (
+            <img
+              src={mediaUrl('media/leonida-map.webp')}
+              alt="Leonida Satellite Cartography Map"
+              draggable={false}
+              className="w-full h-full block select-none"
+            />
+          )}
 
           {/* Road-Following GPS Waypoint Route */}
           <svg
@@ -561,12 +547,11 @@ export function LeonidaMapHub({
               const strokeWidth = Math.max(2.2, 4.2 / Math.sqrt(camera.scale));
               return (
                 <g key={`gps-${fromMission.id}`}>
-                  {/* Crisp dark road casing so GPS pops over bright daylight roads */}
                   <path
                     d={pathD}
                     fill="none"
-                    stroke="#0a0b0d"
-                    strokeOpacity="0.85"
+                    stroke="#0b0812"
+                    strokeOpacity="0.82"
                     strokeWidth={strokeWidth + 2.6}
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -574,7 +559,7 @@ export function LeonidaMapHub({
                   <path
                     d={pathD}
                     fill="none"
-                    stroke={isCompletedLeg ? '#34d399' : '#f5b82e'}
+                    stroke={isCompletedLeg ? '#5EEAD4' : '#FFB458'}
                     strokeWidth={strokeWidth}
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -604,7 +589,7 @@ export function LeonidaMapHub({
                 style={{ left: `${sx}px`, top: `${sy}px` }}
                 className={`absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-gta font-bold uppercase tracking-[0.2em] ${
                   lbl.tier === 'region'
-                    ? 'text-[11px] sm:text-xs text-[#f7f5f0] drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]'
+                    ? 'text-[11px] sm:text-xs text-[#f8f6f2] drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]'
                     : lbl.tier === 'water'
                       ? 'text-[10px] italic text-[#d8f3fc]/85 drop-shadow-[0_1px_3px_rgba(0,0,0,0.75)]'
                       : 'text-[9.5px] text-white/90 drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]'
@@ -616,11 +601,23 @@ export function LeonidaMapHub({
           })}
         </div>
 
+        {/* Real-Time GTA Police & Helicopter Pursuit Layer */}
+        <LeonidaPursuitLayer
+          wantedStars={wantedStars}
+          camera={camera}
+          cameraRef={cameraRef}
+          paneWidth={paneSize.width}
+          paneHeight={paneSize.height}
+          anchorCoords={pursuitAnchorCoords}
+          hideChrome={hideChrome}
+        />
+
         {/* Crisp 1:1 Screen-Space Interactive Mission Blips */}
         <div className="absolute inset-0 z-20 pointer-events-none">
           {MISSIONS.map((mission, idx) => {
             const isFocused = idx === focusedIndex;
             const isPassed = completedMissions.includes(mission.id);
+            const isUnlocked = isMissionUnlocked(idx);
             const world = pctToWorld(mission.mapCoords.x, mission.mapCoords.y);
             const sx = camera.tx + world.x * camera.scale;
             const sy = camera.ty + world.y * camera.scale;
@@ -633,11 +630,11 @@ export function LeonidaMapHub({
                   isFocused ? 'z-30' : 'z-20'
                 }`}
               >
-                {isFocused && (
+                {isFocused && isUnlocked && (
                   <motion.div
-                    animate={{ scale: [1, 1.55, 1], opacity: [0.9, 0, 0.9] }}
+                    animate={{ scale: [1, 1.55, 1], opacity: [0.85, 0, 0.85] }}
                     transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-                    className="pointer-events-none absolute -inset-2 rounded-full border-2 border-[#f5b82e]"
+                    className="pointer-events-none absolute -inset-2 rounded-full border-2 border-[#ffb458]"
                   />
                 )}
 
@@ -651,35 +648,48 @@ export function LeonidaMapHub({
                   }}
                   onClick={(e) => {
                     e.stopPropagation();
+                    if (!isUnlocked) {
+                      soundEngine.playNavTick();
+                      onFocusMission(idx);
+                      return;
+                    }
                     onDeployMission(idx);
                   }}
-                  className="relative flex flex-col items-center cursor-pointer group focus:outline-none"
+                  className={`relative flex flex-col items-center group focus:outline-none ${
+                    isUnlocked ? 'cursor-pointer' : 'cursor-not-allowed'
+                  }`}
                 >
-                  {/* Crisp GTA Map Callout Flag */}
+                  {/* Frosted Callout Pill */}
                   <div
-                    className={`absolute bottom-full mb-2 px-2 py-0.5 bg-[#0a0b0d]/95 border text-[10px] font-gta font-bold tracking-[0.14em] uppercase whitespace-nowrap transition-opacity pointer-events-none shadow-lg ${
+                    className={`hud-glass-pill absolute bottom-full mb-2 px-2.5 py-0.5 text-[10.5px] font-gta font-bold tracking-[0.14em] uppercase whitespace-nowrap transition-opacity pointer-events-none ${
                       isFocused
-                        ? 'opacity-100 border-[#f5b82e] text-[#f4efe6]'
-                        : 'opacity-0 group-hover:opacity-100 border-white/40 text-white'
+                        ? isUnlocked
+                          ? 'opacity-100 border-[#ffb458]/70 text-[#f8f6f2]'
+                          : 'opacity-100 border-white/20 text-white/60'
+                        : 'opacity-0 group-hover:opacity-100 text-white/95'
                     }`}
                   >
-                    {mission.number} • {mission.title}
+                    {isUnlocked
+                      ? `${mission.number} • ${mission.title}`
+                      : `Locked • Complete ${MISSIONS[idx - 1].number}`}
                   </div>
 
-                  {/* High-Contrast GTA Radar Pin (stands out on bright daylight texture) */}
+                  {/* Radar Pin */}
                   <div
                     className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center font-gta font-extrabold text-base sm:text-lg border-[2.5px] transition-transform ${
-                      isFocused
-                        ? 'bg-[#f5b82e] text-[#0a0b0d] border-[#0a0b0d] ring-2 ring-white scale-115 shadow-[0_4px_16px_rgba(0,0,0,0.85)]'
-                        : isPassed
-                          ? 'bg-[#0f291d] text-[#34d399] border-[#34d399] ring-1 ring-[#0a0b0d] shadow-[0_3px_10px_rgba(0,0,0,0.7)]'
-                          : 'bg-[#0a0b0d] text-[#f4efe6] border-white ring-1 ring-[#0a0b0d] group-hover:scale-110 shadow-[0_3px_10px_rgba(0,0,0,0.75)]'
+                      !isUnlocked
+                        ? 'bg-[#0b0812]/80 text-white/35 border-white/25 ring-1 ring-[#0b0812] shadow-[0_3px_10px_rgba(0,0,0,0.55)]'
+                        : isFocused
+                          ? 'bg-[#ffb458] text-[#120d1d] border-[#120d1d] ring-2 ring-[#f8f6f2] scale-115 shadow-[0_6px_18px_rgba(0,0,0,0.75)]'
+                          : isPassed
+                            ? 'bg-[#0d2624] text-[#5eead4] border-[#5eead4] ring-1 ring-[#0b0812] shadow-[0_3px_10px_rgba(0,0,0,0.7)]'
+                            : 'bg-[#141020] text-[#f8f6f2] border-white/90 ring-1 ring-[#0b0812] group-hover:scale-110 shadow-[0_3px_10px_rgba(0,0,0,0.75)]'
                     }`}
                   >
-                    {mission.blipLetter}
+                    {isUnlocked ? mission.blipLetter : <Lock className="w-4 h-4" />}
 
                     {isPassed && (
-                      <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#34d399] text-[#0a0b0d] flex items-center justify-center ring-2 ring-[#0a0b0d]">
+                      <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#5eead4] text-[#120d1d] flex items-center justify-center ring-2 ring-[#0b0812]">
                         <Check className="w-2.5 h-2.5 stroke-[3.5]" />
                       </span>
                     )}
@@ -690,120 +700,288 @@ export function LeonidaMapHub({
           })}
         </div>
 
-        {/* Subtle Inner Edge Vignette for Rockstar Frame Integration */}
+        {/* Soft Edge Vignette */}
         <div
           className="pointer-events-none absolute inset-0 z-10"
           style={{
-            boxShadow: 'inset 0 0 60px rgba(10, 11, 13, 0.45)',
+            boxShadow: 'inset 0 0 72px rgba(11, 8, 18, 0.34)',
           }}
         />
+      </div>
 
-        {/* Top-Left Camera Controls */}
-        <div className="absolute top-3.5 left-3.5 z-30 flex items-center bg-[#0a0b0d]/92 border border-white/20 divide-x divide-white/15 shadow-xl">
-          <button
-            type="button"
-            onClick={() => handleZoomBy(1.25)}
-            title="Zoom In"
-            className="p-2 text-white/85 hover:bg-white hover:text-[#0a0b0d] transition cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => handleZoomBy(0.8)}
-            title="Zoom Out"
-            className="p-2 text-white/85 hover:bg-white hover:text-[#0a0b0d] transition cursor-pointer"
-          >
-            <Minus className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={handleFocusActive}
-            title="Focus Active Mission (Z)"
-            className="flex items-center gap-1.5 px-2.5 py-2 font-mono-tech text-[10px] font-bold uppercase tracking-wider text-white/85 hover:bg-white hover:text-[#0a0b0d] transition cursor-pointer"
-          >
-            <Crosshair className="w-3 h-3 text-[#f5b82e]" />
-            <span>Focus</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleFullMap}
-            title="View Full Leonida Map"
-            className="flex items-center gap-1.5 px-2.5 py-2 font-mono-tech text-[10px] font-bold uppercase tracking-wider text-white/85 hover:bg-white hover:text-[#0a0b0d] transition cursor-pointer"
-          >
-            <Maximize className="w-3 h-3" />
-            <span>Full Map</span>
-          </button>
-        </div>
-
-        {/* Map Bottom-Left Scale & Compass */}
-        <div className="pointer-events-none absolute bottom-3 left-3.5 z-30 flex items-center gap-4 px-2.5 py-1 bg-[#0a0b0d]/85 border border-white/15 text-[10px] font-mono-tech text-white/80">
-          <div className="flex items-center gap-1.5">
-            <span>N</span>
-            <span className="inline-block w-2 h-2 border-t-2 border-l-2 border-[#f5b82e] rotate-45 translate-y-0.5" />
+      {/* FLOATING LEFT FROSTED MISSION RAIL (Tablet / Desktop) */}
+      <motion.aside
+        initial={{ opacity: 0, x: -16 }}
+        animate={{
+          opacity: hideChrome ? 0 : 1,
+          x: hideChrome ? -16 : 0,
+        }}
+        transition={{ duration: hideChrome ? 0.2 : 0.3, ease: [0.22, 1, 0.36, 1] }}
+        className={`hidden md:flex flex-col absolute top-4 left-4 z-30 w-[308px] xl:w-[330px] max-h-[calc(100%-2rem)] hud-glass-strong rounded-3xl overflow-hidden will-change-transform ${
+          hideChrome ? 'pointer-events-none' : 'pointer-events-auto'
+        }`}
+      >
+        {/* Rail Header */}
+        <div className="px-5 pt-4 pb-3 border-b border-white/10 flex items-center justify-between gap-2">
+          <div>
+            <div className="text-[11px] font-medium tracking-[0.14em] uppercase text-[#ffb458]">
+              {RESEARCH_META.institution} • n={RESEARCH_META.sampleSize}
+            </div>
+            <h1 className="font-gta font-extrabold text-2xl uppercase tracking-wide text-[#f8f6f2] leading-tight">
+              Leonida Missions
+            </h1>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="w-10 h-[2px] bg-white/60 relative">
-              <span className="absolute left-0 -top-1 w-[1px] h-2 bg-white/75" />
-              <span className="absolute right-0 -top-1 w-[1px] h-2 bg-white/75" />
-            </span>
-            <span>LEONIDA</span>
-          </div>
+          <span className="px-2.5 py-1 rounded-full bg-white/10 text-xs font-semibold tabular-nums text-[#5eead4]">
+            {completedMissions.length}/{MISSIONS.length}
+          </span>
         </div>
 
-        {/* Map Bottom-Right Controls Hint */}
-        <div className="pointer-events-none absolute bottom-3 right-3.5 z-30 hidden sm:flex items-center gap-3 px-2.5 py-1 bg-[#0a0b0d]/85 border border-white/15 text-[10px] font-mono-tech text-white/75 uppercase">
-          <span>Drag Pan</span>
-          <span>Scroll Zoom</span>
-          <span>[Z] Focus</span>
-          <span>[Enter] Deploy</span>
-        </div>
+        {/* 5 Sleek Mission Rows */}
+        <div className="p-2 space-y-1 overflow-y-auto intel-scroll">
+          {MISSIONS.map((mission, idx) => {
+            const isFocused = idx === focusedIndex;
+            const isPassed = completedMissions.includes(mission.id);
+            const isUnlocked = isMissionUnlocked(idx);
 
-        {/* JUST PASSED NOTIFICATION BANNER */}
-        <AnimatePresence>
-          {justPassedMission && !isDeploying && (
-            <motion.div
-              initial={{ opacity: 0, y: -8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              className="pointer-events-none absolute top-4 right-4 z-30 px-4 py-2 bg-[#0a0b0d]/95 border-l-4 border-[#f5b82e] border-y border-r border-white/15 flex items-center gap-3 shadow-2xl"
-            >
-              <span className="font-gta font-extrabold text-base tracking-[0.18em] uppercase text-[#f5b82e]">
-                Mission Passed
-              </span>
-              <span className="font-mono-tech text-[11px] text-white/80">
-                {justPassedMission.code}
-              </span>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* DEPLOYING TARGET-LOCK OVERLAY */}
-        <AnimatePresence>
-          {deployingMission && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.22 }}
-              className="pointer-events-none absolute inset-0 z-40 bg-[#0a0b0d]/60 flex flex-col items-center justify-center text-center px-6"
-            >
-              <motion.div
-                initial={{ y: 10, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.24 }}
-                className="border-y-2 border-[#f5b82e] py-4 px-8 bg-[#0a0b0d]/92 shadow-2xl"
+            return (
+              <button
+                key={mission.id}
+                type="button"
+                onMouseEnter={() => {
+                  if (idx !== focusedIndex) {
+                    soundEngine.playMapPing();
+                    onFocusMission(idx);
+                  }
+                }}
+                onClick={() => {
+                  if (!isUnlocked) {
+                    soundEngine.playNavTick();
+                    onFocusMission(idx);
+                    return;
+                  }
+                  onDeployMission(idx);
+                }}
+                className={`relative w-full text-left px-3.5 py-2.5 rounded-2xl transition-all flex items-center justify-between gap-3 ${
+                  isFocused
+                    ? isUnlocked
+                      ? 'bg-[#f8f6f2] text-[#120d1d] shadow-[0_8px_22px_rgba(0,0,0,0.35)] cursor-pointer'
+                      : 'bg-white/12 text-white/75 ring-1 ring-white/20 cursor-not-allowed'
+                    : isUnlocked
+                      ? 'bg-transparent text-white/85 hover:bg-white/[0.08] cursor-pointer'
+                      : 'bg-transparent text-white/40 hover:bg-white/[0.04] cursor-not-allowed'
+                }`}
               >
-                <div className="font-mono-tech text-[11px] tracking-[0.28em] uppercase text-[#f5b82e]">
-                  {deployingMission.code} // {deployingMission.district}
+                <div className="min-w-0 flex items-center gap-2.5">
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{
+                      backgroundColor: !isUnlocked
+                        ? 'rgba(255,255,255,0.28)'
+                        : isFocused
+                          ? '#120d1d'
+                          : mission.accentHex,
+                    }}
+                  />
+                  <div className="min-w-0">
+                    <div className="font-gta font-extrabold text-lg uppercase tracking-wide leading-none truncate">
+                      {mission.number} {mission.title}
+                    </div>
+                    <div
+                      className={`mt-0.5 text-[11px] truncate ${
+                        isFocused && isUnlocked ? 'text-[#120d1d]/65 font-medium' : 'text-white/45'
+                      }`}
+                    >
+                      {mission.district}
+                    </div>
+                  </div>
                 </div>
-                <div className="mt-1 font-gta font-extrabold text-4xl sm:text-5xl uppercase tracking-wider text-[#f4efe6]">
-                  {deployingMission.title}
+
+                <div className="shrink-0 flex items-center gap-1.5">
+                  {!isUnlocked ? (
+                    <Lock className="w-3.5 h-3.5 text-white/40" />
+                  ) : isPassed ? (
+                    <span
+                      className={`inline-flex items-center gap-0.5 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                        isFocused
+                          ? 'bg-[#120d1d] text-[#5eead4]'
+                          : 'bg-[#5eead4]/16 text-[#5eead4]'
+                      }`}
+                    >
+                      <Check className="w-2.5 h-2.5 stroke-[3]" />
+                    </span>
+                  ) : (
+                    <span
+                      className={`font-gta font-bold text-sm tabular-nums ${
+                        isFocused ? 'text-[#120d1d]' : 'text-[#ffb458]'
+                      }`}
+                    >
+                      {mission.previewStat}
+                    </span>
+                  )}
                 </div>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Focused Mission Brief & Pill Launch CTA */}
+        <div className="p-4 border-t border-white/10 bg-black/20">
+          <div className="flex items-center gap-3 mb-2.5">
+            <MissionCharacterPortrait
+              mission={focusedMission}
+              selected={false}
+              isCurrent
+              isPassed={completedMissions.includes(focusedMission.id)}
+              size="sm"
+              showNumberBadge={false}
+            />
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-medium text-white/55">
+                {focusedCharacter.name} • {focusedMission.slides.length}{' '}
+                {focusedMission.slides.length === 1 ? 'slide' : 'slides'}
+              </div>
+              <div className="font-gta font-bold text-base uppercase tracking-wide text-[#f8f6f2] leading-snug">
+                {focusedMission.subtitle}
+              </div>
+            </div>
+          </div>
+
+          <p className="text-xs text-white/72 leading-relaxed mb-3.5">{focusedMission.summary}</p>
+
+          <button
+            type="button"
+            disabled={!isFocusedUnlocked}
+            onClick={() => onDeployMission(focusedIndex)}
+            className={`w-full py-2.5 px-5 rounded-full font-gta font-extrabold text-base tracking-[0.14em] uppercase transition-colors flex items-center justify-center gap-2 ${
+              isFocusedUnlocked
+                ? 'bg-[#ffb458] hover:bg-[#f8f6f2] text-[#120d1d] cursor-pointer shadow-lg'
+                : 'bg-white/10 text-white/45 cursor-not-allowed'
+            }`}
+          >
+            {isFocusedUnlocked ? (
+              <>
+                <span>Start Mission</span>
+                <CornerDownLeft className="w-4 h-4 stroke-[2.5]" />
+              </>
+            ) : (
+              <>
+                <Lock className="w-4 h-4" />
+                <span>Complete {MISSIONS[focusedIndex - 1]?.number} First</span>
+              </>
+            )}
+          </button>
+        </div>
+      </motion.aside>
+
+      {/* COMPACT MOBILE MISSION BAR (< md) */}
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: hideChrome ? 0 : 1, y: hideChrome ? 12 : 0 }}
+        className={`flex md:hidden items-center justify-between gap-2 absolute inset-x-3 bottom-4 z-30 p-2.5 hud-glass-strong rounded-2xl ${
+          hideChrome ? 'pointer-events-none' : 'pointer-events-auto'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playMapPing();
+            onFocusMission((focusedIndex - 1 + MISSIONS.length) % MISSIONS.length);
+          }}
+          className="p-2 rounded-full bg-white/10 text-white cursor-pointer"
+          aria-label="Previous mission"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+
+        <div className="min-w-0 flex-1 text-center">
+          <div className="text-[10px] uppercase tracking-wider text-[#ffb458]">
+            {focusedMission.number} • {focusedMission.district}
+          </div>
+          <div className="font-gta font-extrabold text-lg uppercase text-[#f8f6f2] truncate">
+            {focusedMission.title}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          disabled={!isFocusedUnlocked}
+          onClick={() => onDeployMission(focusedIndex)}
+          className={`px-4 py-2 rounded-full font-gta font-bold text-sm uppercase ${
+            isFocusedUnlocked
+              ? 'bg-[#ffb458] text-[#120d1d] cursor-pointer'
+              : 'bg-white/10 text-white/45 cursor-not-allowed'
+          }`}
+        >
+          {isFocusedUnlocked ? 'Start' : 'Locked'}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playMapPing();
+            onFocusMission((focusedIndex + 1) % MISSIONS.length);
+          }}
+          className="p-2 rounded-full bg-white/10 text-white cursor-pointer"
+          aria-label="Next mission"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </button>
+      </motion.div>
+
+      {/* BOTTOM-RIGHT CONSOLIDATED MAP CONTROL PILL (Desktop/Tablet) */}
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: hideChrome ? 0 : 1, y: hideChrome ? 8 : 0 }}
+        transition={{ duration: 0.25 }}
+        className={`hidden md:flex items-center gap-0.5 absolute bottom-4 right-4 z-30 hud-glass-pill p-1 ${
+          hideChrome ? 'pointer-events-none' : 'pointer-events-auto'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => handleZoomBy(1.25)}
+          title="Zoom In"
+          className="p-2 rounded-full text-white/80 hover:bg-white/12 hover:text-white transition cursor-pointer"
+        >
+          <Plus className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => handleZoomBy(0.8)}
+          title="Zoom Out"
+          className="p-2 rounded-full text-white/80 hover:bg-white/12 hover:text-white transition cursor-pointer"
+        >
+          <Minus className="w-3.5 h-3.5" />
+        </button>
+        <span className="w-px h-4 bg-white/15 mx-0.5" />
+        <button
+          type="button"
+          onClick={handleFocusActive}
+          title="Focus Active Mission (Z)"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-white/85 hover:bg-white/12 hover:text-white transition cursor-pointer"
+        >
+          <Crosshair className="w-3.5 h-3.5 text-[#ffb458]" />
+          <span>Focus</span>
+        </button>
+        <button
+          type="button"
+          onClick={handleFullMap}
+          title="Full Leonida Map"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-white/85 hover:bg-white/12 hover:text-white transition cursor-pointer"
+        >
+          <Maximize className="w-3.5 h-3.5" />
+          <span>Full</span>
+        </button>
+      </motion.div>
+
+      {/* SUBTLE COMPASS LABEL */}
+      <div
+        className={`pointer-events-none hidden md:flex items-center gap-2 absolute bottom-5 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-[#0b0812]/55 backdrop-blur-md text-[10px] font-medium tracking-[0.2em] uppercase text-white/75 transition-opacity ${
+          hideChrome ? 'opacity-0' : 'opacity-100'
+        }`}
+      >
+        <span className="text-[#ffb458] font-bold">N ↑</span>
+        <span>Leonida Sector</span>
       </div>
     </div>
   );

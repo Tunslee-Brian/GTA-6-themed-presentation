@@ -9,6 +9,7 @@ import {
   Maximize2,
   MoreHorizontal,
   Gamepad2,
+  Users,
 } from 'lucide-react';
 import { soundEngine } from '../utils/soundEngine';
 import { mediaUrl } from '../utils/mediaUrl';
@@ -16,6 +17,7 @@ import { mediaUrl } from '../utils/mediaUrl';
 interface PS5HomeProps {
   onLaunchGame: () => void;
   onDirectLaunchPresentation: () => void;
+  onDirectLaunchCrew: () => void;
   muted: boolean;
   onToggleMute: () => void;
   onToggleFullscreen: () => void;
@@ -28,6 +30,7 @@ interface GameTile {
   tag: string;
   isHero?: boolean;
   isDirectPresentation?: boolean;
+  isCrewShowcase?: boolean;
   bgGradient: string;
 }
 
@@ -69,6 +72,14 @@ const TILES: GameTile[] = [
     isDirectPresentation: true,
     bgGradient: 'from-[#18120c] via-[#121013] to-[#090a0d]',
   },
+  {
+    id: 'crew-roles',
+    title: 'Crew & Roles',
+    subtitle: 'Group 6 Roster — Meet Each Member & Their Project Contributions',
+    tag: 'CREW',
+    isCrewShowcase: true,
+    bgGradient: 'from-[#1b101b] via-[#120e17] to-[#08090d]',
+  },
 ];
 
 function useSystemClock() {
@@ -89,6 +100,7 @@ function useSystemClock() {
 export function PS5Home({
   onLaunchGame,
   onDirectLaunchPresentation,
+  onDirectLaunchCrew,
   muted,
   onToggleMute,
   onToggleFullscreen,
@@ -175,6 +187,9 @@ export function PS5Home({
         } else if (TILES[selectedIndex].isDirectPresentation) {
           soundEngine.playLaunchWhoosh();
           onDirectLaunchPresentation();
+        } else if (TILES[selectedIndex].isCrewShowcase) {
+          soundEngine.playLaunchWhoosh();
+          onDirectLaunchCrew();
         } else {
           soundEngine.playNavTick();
           setSelectedIndex(1);
@@ -184,7 +199,7 @@ export function PS5Home({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedIndex, onLaunchGame, onDirectLaunchPresentation]);
+  }, [selectedIndex, onLaunchGame, onDirectLaunchPresentation, onDirectLaunchCrew]);
 
   useEffect(() => {
     if (!notice) return;
@@ -209,6 +224,11 @@ export function PS5Home({
       onDirectLaunchPresentation();
       return;
     }
+    if (idx === selectedIndex && TILES[idx].isCrewShowcase) {
+      soundEngine.playLaunchWhoosh();
+      onDirectLaunchCrew();
+      return;
+    }
     soundEngine.playNavTick();
     setSelectedIndex(idx);
   };
@@ -220,6 +240,9 @@ export function PS5Home({
     } else if (activeTile.isDirectPresentation) {
       soundEngine.playLaunchWhoosh();
       onDirectLaunchPresentation();
+    } else if (activeTile.isCrewShowcase) {
+      soundEngine.playLaunchWhoosh();
+      onDirectLaunchCrew();
     } else {
       soundEngine.playNavTick();
       setSelectedIndex(1);
@@ -437,7 +460,7 @@ export function PS5Home({
                         </div>
                         <div className="absolute inset-x-0 bottom-0 h-1 bg-white/20" />
                       </div>
-                    ) : (
+                    ) : tile.id === 'fpt-deck' ? (
                       <div className="w-full h-full bg-[#0e0f12] relative flex flex-col items-start justify-between p-2.5 border border-white/10">
                         <div className="w-full flex items-center justify-between">
                           <span className="px-1 py-0.5 bg-[#f5b82e] text-[#090a0d] text-[7px] font-extrabold tracking-wider uppercase">
@@ -451,6 +474,24 @@ export function PS5Home({
                           </div>
                           <div className="text-[7px] font-medium tracking-[0.14em] text-[#ff6b4a] uppercase mt-0.5">
                             DIRECT DECK
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="w-full h-full bg-[#100d15] relative flex flex-col items-start justify-between p-2.5 border border-white/10 overflow-hidden">
+                        <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#ff8a3d] via-[#ff4fa3] to-[#38bdf8]" />
+                        <div className="w-full flex items-center justify-between pt-0.5">
+                          <span className="px-1 py-0.5 bg-[#ff4fa3] text-[#090a0d] text-[7px] font-extrabold tracking-wider uppercase">
+                            CREW
+                          </span>
+                          <span className="text-[7px] font-mono-tech text-white/55">04</span>
+                        </div>
+                        <div className="text-left">
+                          <div className="font-gta font-extrabold text-sm leading-none tracking-wide text-white uppercase">
+                            GROUP 6
+                          </div>
+                          <div className="text-[7px] font-medium tracking-[0.14em] text-[#f5b82e] uppercase mt-0.5">
+                            TEAM ROLES
                           </div>
                         </div>
                       </div>
@@ -549,22 +590,37 @@ export function PS5Home({
                     ? 'Play Game'
                     : activeTile.isDirectPresentation
                       ? 'Open Presentation'
-                      : 'Select GTA VI'}
+                      : activeTile.isCrewShowcase
+                        ? 'View Crew Roles'
+                        : 'Select GTA VI'}
                 </span>
                 <span className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-black/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700" />
               </motion.button>
 
               {activeTile.isHero && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playLaunchWhoosh();
-                    onDirectLaunchPresentation();
-                  }}
-                  className="px-5 py-3 rounded-full bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-display font-semibold tracking-wide text-white transition cursor-pointer"
-                >
-                  Skip to Slides
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playLaunchWhoosh();
+                      onDirectLaunchPresentation();
+                    }}
+                    className="px-5 py-3 rounded-full bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-display font-semibold tracking-wide text-white transition cursor-pointer"
+                  >
+                    Skip to Slides
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playLaunchWhoosh();
+                      onDirectLaunchCrew();
+                    }}
+                    className="flex items-center gap-2 px-5 py-3 rounded-full bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-display font-semibold tracking-wide text-white transition cursor-pointer"
+                  >
+                    <Users className="w-4 h-4 text-[#f5b82e]" />
+                    <span>Crew Roles</span>
+                  </button>
+                </>
               )}
 
               <button

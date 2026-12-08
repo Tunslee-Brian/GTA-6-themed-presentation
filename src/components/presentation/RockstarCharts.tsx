@@ -12,7 +12,7 @@ interface RockstarDonutPanelProps {
 }
 
 /**
- * High-contrast Rockstar editorial ring chart + pause-menu stat rows (zero neon blur).
+ * Borderless Vice City editorial ring chart + frosted stat ledger (zero box-in-box clutter).
  */
 export function RockstarDonutPanel({
   data,
@@ -44,7 +44,7 @@ export function RockstarDonutPanel({
     >(
       (acc, item, index) => {
         const fraction = item.percentage / positiveTotal;
-        const gap = item.percentage > 0 ? 2.5 : 0;
+        const gap = item.percentage > 0 ? 3 : 0;
         const arcLength = Math.max(0, fraction * circumference - gap);
         const offset = -acc.cumulative * circumference;
 
@@ -61,10 +61,10 @@ export function RockstarDonutPanel({
   const zeroDatum = data.find((d) => d.percentage === 0);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center w-full">
-      {/* Left: Crisp Flat Ring Chart + 100% Proportional Stacked Bar */}
-      <div className="lg:col-span-5 flex flex-col items-center justify-center border-b lg:border-b-0 lg:border-r border-white/12 pb-5 lg:pb-0 lg:pr-6">
-        <div className="relative w-52 h-52 sm:w-60 sm:h-60 flex items-center justify-center">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center w-full">
+      {/* Left: Sleek Translucent Ring + Proportional Pill Strip */}
+      <div className="lg:col-span-5 flex flex-col items-center justify-center">
+        <div className="relative w-56 h-56 sm:w-64 sm:h-64 flex items-center justify-center">
           <svg viewBox="0 0 240 240" className="w-full h-full -rotate-90 overflow-visible">
             <circle
               cx="120"
@@ -72,7 +72,7 @@ export function RockstarDonutPanel({
               r={radius}
               fill="none"
               stroke="rgba(255,255,255,0.06)"
-              strokeWidth="26"
+              strokeWidth="22"
             />
 
             {segments.map(({ item, index, arcLength, offset }) => {
@@ -93,12 +93,16 @@ export function RockstarDonutPanel({
                   strokeDashoffset={offset}
                   initial={{ opacity: 0, strokeDasharray: `0 ${circumference}` }}
                   animate={{
-                    opacity: isDimmed ? 0.32 : 1,
-                    strokeWidth: isActive ? 32 : 26,
+                    opacity: isDimmed ? 0.28 : 1,
+                    strokeWidth: isActive ? 28 : 22,
                     strokeDasharray: `${arcLength} ${circumference}`,
                   }}
                   transition={{
-                    strokeDasharray: { duration: 0.75, delay: index * 0.08, ease: [0.22, 1, 0.36, 1] },
+                    strokeDasharray: {
+                      duration: 0.72,
+                      delay: index * 0.08,
+                      ease: [0.22, 1, 0.36, 1],
+                    },
                     strokeWidth: { duration: 0.16 },
                     opacity: { duration: 0.16 },
                   }}
@@ -114,23 +118,25 @@ export function RockstarDonutPanel({
             })}
           </svg>
 
-          {/* Center Readout */}
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-6">
+          {/* Center Dynamic Readout */}
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-7">
             <span
-              className="font-gta font-extrabold text-4xl sm:text-5xl leading-none tracking-tight transition-colors"
-              style={{ color: activeDatum ? activeDatum.color : '#f4efe6' }}
+              className="font-gta font-extrabold text-5xl sm:text-[54px] leading-none tracking-tight transition-colors"
+              style={{ color: activeDatum ? activeDatum.color : '#f8f6f2' }}
             >
               {activeDatum ? `${activeDatum.percentage}%` : centerStat}
             </span>
-            <span className="mt-1.5 font-mono-tech text-[10px] font-semibold tracking-[0.16em] uppercase text-white/60 max-w-[135px] leading-tight">
-              {activeDatum ? `${activeDatum.count} / ${totalRespondents} students` : centerLabel}
+            <span className="mt-2 text-[11px] font-medium tracking-[0.12em] uppercase text-white/60 max-w-[140px] leading-snug">
+              {activeDatum
+                ? `${activeDatum.count} of ${totalRespondents} students`
+                : centerLabel}
             </span>
           </div>
         </div>
 
-        {/* 100% Proportional Stacked Distribution Bar */}
-        <div className="w-full max-w-xs mt-4">
-          <div className="flex h-2 w-full bg-white/8 gap-[2px]">
+        {/* Minimal Rounded Proportional Bar */}
+        <div className="w-full max-w-[272px] mt-5">
+          <div className="flex h-2 w-full rounded-full bg-white/8 overflow-hidden gap-[2px]">
             {data
               .filter((d) => d.percentage > 0)
               .map((d) => {
@@ -144,7 +150,7 @@ export function RockstarDonutPanel({
                     style={{
                       width: `${d.percentage}%`,
                       backgroundColor: d.color,
-                      opacity: isDimmed ? 0.35 : 1,
+                      opacity: isDimmed ? 0.3 : 1,
                     }}
                     className="h-full transition-opacity cursor-pointer"
                     title={`${d.shortLabel}: ${d.percentage}%`}
@@ -152,28 +158,23 @@ export function RockstarDonutPanel({
                 );
               })}
           </div>
-          <div className="mt-1.5 flex justify-between font-mono-tech text-[10px] text-white/40 uppercase">
-            <span>0%</span>
-            <span>Distribution (n={totalRespondents})</span>
-            <span>100%</span>
-          </div>
         </div>
 
-        {/* 0% Consensus Callout (Chart 2) */}
+        {/* 0% Consensus Pill (Chart 2) */}
         {zeroDatum && zeroHighlightText && (
           <div
             onMouseEnter={() => setHoveredIndex(data.findIndex((d) => d.id === zeroDatum.id))}
             onMouseLeave={() => setHoveredIndex(null)}
-            className="mt-3 w-full max-w-xs px-3 py-2 bg-[#0d1914] border-l-3 border-[#34d399] border-y border-r border-white/10 flex items-center gap-2.5 cursor-pointer"
+            className="mt-4 hud-glass-pill px-4 py-1.5 flex items-center gap-2.5 cursor-pointer border-[#5eead4]/35"
           >
-            <span className="font-gta font-extrabold text-sm text-[#34d399] shrink-0">0.0%</span>
-            <span className="text-[11px] text-[#f4efe6]/85 leading-snug">{zeroHighlightText}</span>
+            <span className="font-gta font-extrabold text-base text-[#5eead4] shrink-0">0.0%</span>
+            <span className="text-xs text-white/85">{zeroHighlightText}</span>
           </div>
         )}
       </div>
 
-      {/* Right: GTA Pause-Menu Stat Ledger */}
-      <div className="lg:col-span-7 flex flex-col border border-white/14 bg-[#0f1116] divide-y divide-white/10">
+      {/* Right: Clean Frosted Editorial Rows (No outer square frame) */}
+      <div className="lg:col-span-7 space-y-2">
         {data.map((item, index) => {
           const isActive = activeIndex === index;
           return (
@@ -186,46 +187,29 @@ export function RockstarDonutPanel({
                 soundEngine.playMapPing();
                 setPinnedIndex((prev) => (prev === index ? null : index));
               }}
-              className={`relative text-left w-full px-4 py-3 transition-colors cursor-pointer ${
-                isActive ? 'bg-white/[0.08]' : 'bg-transparent hover:bg-white/[0.04]'
+              className={`relative text-left w-full px-4 py-3 rounded-2xl transition-all cursor-pointer ${
+                isActive
+                  ? 'bg-white/[0.09] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.16)]'
+                  : 'bg-white/[0.025] hover:bg-white/[0.06]'
               }`}
             >
-              {isActive && (
-                <span
-                  className="absolute left-0 top-0 bottom-0 w-1"
-                  style={{ backgroundColor: item.color }}
-                />
-              )}
-
               <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center gap-3 min-w-0">
                   <span
-                    className="w-2.5 h-2.5 shrink-0"
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
                     style={{ backgroundColor: item.color }}
                   />
-                  <span className="font-display font-semibold text-xs sm:text-sm text-[#f4efe6] truncate">
+                  <span className="font-display font-semibold text-sm sm:text-[15px] text-[#f8f6f2] truncate">
                     {item.shortLabel}
                   </span>
-                  {item.tag && (
-                    <span
-                      className="hidden sm:inline-block px-1.5 py-0.5 text-[9px] font-mono-tech font-bold tracking-wider uppercase shrink-0 border"
-                      style={{
-                        color: item.color,
-                        borderColor: `${item.color}55`,
-                        backgroundColor: `${item.color}12`,
-                      }}
-                    >
-                      {item.tag}
-                    </span>
-                  )}
                 </div>
 
                 <div className="flex items-baseline gap-2.5 shrink-0">
-                  <span className="font-mono-tech text-[11px] text-white/45 tabular-nums">
+                  <span className="text-xs text-white/45 tabular-nums">
                     {item.count}/{totalRespondents}
                   </span>
                   <span
-                    className="font-gta font-extrabold text-xl sm:text-2xl tabular-nums leading-none"
+                    className="font-gta font-extrabold text-2xl tabular-nums leading-none"
                     style={{ color: item.color }}
                   >
                     {item.percentage.toFixed(1).replace('.0', '')}%
@@ -233,18 +217,20 @@ export function RockstarDonutPanel({
                 </div>
               </div>
 
-              {/* Crisp GTA Flat Stat Meter */}
-              <div className="mt-2 w-full h-1.5 bg-white/[0.07] overflow-hidden">
+              {/* Smooth Rounded Progress Track */}
+              <div className="mt-2 w-full h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
                 <motion.div
                   initial={{ width: 0 }}
-                  animate={{ width: `${Math.max(item.percentage, item.percentage === 0 ? 1 : 3)}%` }}
+                  animate={{
+                    width: `${Math.max(item.percentage, item.percentage === 0 ? 1.5 : 3)}%`,
+                  }}
                   transition={{ duration: 0.65, delay: 0.1 + index * 0.06, ease: 'easeOut' }}
-                  className="h-full"
+                  className="h-full rounded-full"
                   style={{ backgroundColor: item.color }}
                 />
               </div>
 
-              <p className="mt-1.5 text-[11px] sm:text-xs text-white/65 leading-snug">
+              <p className="mt-1.5 text-xs text-white/62 leading-snug">
                 {isActive ? item.insight : item.label}
               </p>
             </button>
@@ -261,7 +247,7 @@ interface RockstarRiskBarChartProps {
 }
 
 /**
- * Multi-select risk ranking chart styled as a crisp Rockstar telemetry matrix.
+ * Reference 1 inspired Vice Sunset horizontal color-band risk ranking chart.
  */
 export function RockstarRiskBarChart({ data, totalRespondents }: RockstarRiskBarChartProps) {
   const [activeIndex, setActiveIndex] = useState<number>(0);
@@ -269,14 +255,15 @@ export function RockstarRiskBarChart({ data, totalRespondents }: RockstarRiskBar
   const activeItem = data[activeIndex] ?? data[0];
 
   return (
-    <div className="flex flex-col gap-3 w-full">
-      {/* Axis Header */}
-      <div className="flex items-center justify-between font-mono-tech text-[10px] tracking-[0.18em] uppercase text-white/45 px-1">
-        <span>Multi-Select Risk Ranking (Max 2 • n = {totalRespondents})</span>
-        <span className="hidden sm:inline">Axis: 0 — 25 Votes (62.5%)</span>
+    <div className="hud-glass rounded-3xl p-5 sm:p-7 flex flex-col gap-4 w-full">
+      {/* Subtle Scale Header */}
+      <div className="flex items-center justify-between text-xs font-medium text-white/50">
+        <span>Multi-Select Risk Ranking (Up to 2 choices • n = {totalRespondents})</span>
+        <span className="hidden sm:inline tabular-nums">Top Risk: 22 / {totalRespondents} votes</span>
       </div>
 
-      <div className="border border-white/14 bg-[#0f1116] divide-y divide-white/10">
+      {/* 4 Vice Sunset Horizontal Band Rows */}
+      <div className="space-y-2.5">
         {data.map((item, idx) => {
           const isActive = activeIndex === idx;
           const widthPct = Math.min(100, (item.count / maxAxisCount) * 100);
@@ -290,42 +277,27 @@ export function RockstarRiskBarChart({ data, totalRespondents }: RockstarRiskBar
                 soundEngine.playMapPing();
                 setActiveIndex(idx);
               }}
-              className={`relative text-left w-full px-4 py-3 transition-colors cursor-pointer ${
-                isActive ? 'bg-white/[0.07]' : 'bg-transparent hover:bg-white/[0.035]'
+              className={`w-full text-left px-4 py-3.5 rounded-2xl transition-all cursor-pointer ${
+                isActive
+                  ? 'bg-white/[0.09] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.16)]'
+                  : 'bg-white/[0.025] hover:bg-white/[0.06]'
               }`}
             >
-              {isActive && (
-                <span
-                  className="absolute left-0 top-0 bottom-0 w-1"
-                  style={{ backgroundColor: item.color }}
-                />
-              )}
-
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  {item.tag && (
-                    <span
-                      className="px-1.5 py-0.5 text-[9px] font-mono-tech font-bold tracking-wider uppercase shrink-0 border"
-                      style={{
-                        color: item.color,
-                        borderColor: `${item.color}55`,
-                        backgroundColor: `${item.color}14`,
-                      }}
-                    >
-                      {item.tag}
-                    </span>
-                  )}
-                  <span className="font-display font-bold text-sm sm:text-base text-[#f4efe6] truncate">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: item.color }}
+                  />
+                  <span className="font-display font-semibold text-sm sm:text-base text-[#f8f6f2] truncate">
                     {item.shortLabel}
                   </span>
                 </div>
 
                 <div className="flex items-baseline gap-2.5 shrink-0">
-                  <span className="font-mono-tech text-xs text-white/50 tabular-nums">
-                    {item.count} votes
-                  </span>
+                  <span className="text-xs text-white/50 tabular-nums">{item.count} votes</span>
                   <span
-                    className="font-gta font-extrabold text-xl sm:text-2xl tabular-nums leading-none"
+                    className="font-gta font-extrabold text-2xl sm:text-[26px] tabular-nums leading-none"
                     style={{ color: item.color }}
                   >
                     {item.percentage.toFixed(1).replace('.0', '')}%
@@ -333,43 +305,35 @@ export function RockstarRiskBarChart({ data, totalRespondents }: RockstarRiskBar
                 </div>
               </div>
 
-              {/* Ruled Track + Sharp Fill */}
-              <div className="relative w-full h-3 bg-[#090b0f] border border-white/10 overflow-hidden">
-                {[20, 40, 60, 80].map((tick) => (
-                  <span
-                    key={tick}
-                    className="pointer-events-none absolute top-0 bottom-0 w-px bg-white/10"
-                    style={{ left: `${tick}%` }}
-                  />
-                ))}
-
+              {/* Clean Rounded Sunset Band Track */}
+              <div className="relative w-full h-3 rounded-full bg-white/[0.06] overflow-hidden">
                 <motion.div
                   initial={{ width: 0 }}
                   animate={{ width: `${widthPct}%` }}
                   transition={{ duration: 0.7, delay: 0.1 + idx * 0.08, ease: [0.22, 1, 0.36, 1] }}
-                  className="relative h-full"
-                  style={{ backgroundColor: item.color }}
-                >
-                  <span className="absolute right-0 top-0 bottom-0 w-[3px] bg-white" />
-                </motion.div>
+                  className="h-full rounded-full"
+                  style={{
+                    background: `linear-gradient(90deg, #7B208F 0%, ${item.color} 100%)`,
+                  }}
+                />
               </div>
             </button>
           );
         })}
       </div>
 
-      {/* Active Risk Detail Strip */}
+      {/* Active Risk Detail Line */}
       {activeItem && (
-        <div className="flex items-center justify-between gap-4 px-4 py-2.5 bg-[#12141a] border border-white/12 text-xs">
+        <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-4 text-xs sm:text-sm">
           <div className="flex items-center gap-2.5">
             <span
-              className="w-2 h-2 shrink-0"
+              className="w-2 h-2 rounded-full shrink-0"
               style={{ backgroundColor: activeItem.color }}
             />
             <span className="text-white/85">{activeItem.insight}</span>
           </div>
-          <span className="font-mono-tech text-[10px] text-white/45 uppercase shrink-0 hidden sm:inline">
-            {activeItem.count} / {totalRespondents} Respondents
+          <span className="text-xs text-white/45 shrink-0 hidden sm:inline tabular-nums">
+            {activeItem.count} / {totalRespondents}
           </span>
         </div>
       )}

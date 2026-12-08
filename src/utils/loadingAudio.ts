@@ -18,6 +18,8 @@ class LoadingAudioController {
   private playToken = 0;
   private fadeRafId: number | null = null;
   private fadeSafetyTimerId: number | null = null;
+  private preDuckVolume: number | null = null;
+  private duckRestoreTimerId: number | null = null;
   private blocked = false;
   private onBlockedChange: ((blocked: boolean) => void) | null = null;
   private unlockListenersAttached = false;
@@ -164,6 +166,7 @@ class LoadingAudioController {
   }
 
   public setTargetVolume(volume: number, durationMs = 1100): void {
+    this.clearDuckRestore();
     const clamped = Math.max(0, Math.min(1, volume));
     this.targetVolume = clamped;
     const audio = this.audio;
@@ -175,6 +178,44 @@ class LoadingAudioController {
     }
 
     this.startVolumeRamp(this.playToken, audio.volume, clamped, durationMs);
+  }
+
+  /**
+   * Smoothly duck ambient music during a GTA 6 aerial switch and restore afterward.
+   */
+  public duckTemporarily(holdMs: number, duckVolume = 0.045): void {
+    const audio = this.audio;
+    if (!audio || !this.active || this.muted || this.musicPaused) return;
+
+    if (this.preDuckVolume === null) {
+      this.preDuckVolume = this.targetVolume;
+    }
+    const restoreTo = this.preDuckVolume;
+
+    if (this.duckRestoreTimerId !== null) {
+      window.clearTimeout(this.duckRestoreTimerId);
+      this.duckRestoreTimerId = null;
+    }
+
+    const clampedDuck = Math.max(0, Math.min(restoreTo, duckVolume));
+    this.targetVolume = clampedDuck;
+    this.startVolumeRamp(this.playToken, audio.volume, clampedDuck, 180);
+
+    this.duckRestoreTimerId = window.setTimeout(() => {
+      this.duckRestoreTimerId = null;
+      this.preDuckVolume = null;
+      if (!this.active || this.muted || this.musicPaused || !this.audio) return;
+      this.targetVolume = restoreTo;
+      this.startVolumeRamp(this.playToken, this.audio.volume, restoreTo, 460);
+    }, holdMs);
+  }
+
+  private clearDuckRestore(): void {
+    this.preDuckVolume = null;
+    if (this.duckRestoreTimerId !== null) {
+      window.clearTimeout(this.duckRestoreTimerId);
+      this.duckRestoreTimerId = null;
+    }
   }
 
   public setMusicPaused(paused: boolean): void {
@@ -212,6 +253,7 @@ class LoadingAudioController {
     this.musicPaused = false;
     this.targetVolume = TARGET_VOLUME;
     ++this.playToken;
+    this.clearDuckRestore();
     this.cancelFade();
     this.detachUnlockListeners();
     this.setBlocked(false);

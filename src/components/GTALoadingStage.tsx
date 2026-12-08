@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   ChevronLeft,
   ChevronRight,
@@ -16,6 +16,7 @@ import {
   LOADING_CHARACTERS,
   LOADING_SLIDE_DURATION_MS,
 } from '../data/loadingCharacters';
+import { GTACharacterCanvas } from './GTACharacterCanvas';
 import { soundEngine } from '../utils/soundEngine';
 import { loadingAudio } from '../utils/loadingAudio';
 
@@ -202,159 +203,73 @@ export function GTALoadingStage({
       {/* Locked 16:9 Stage matching GTA 6 Console Frame Geometry */}
       <div className="relative w-full max-w-[177.78vh] aspect-video overflow-hidden bg-[#0c0d11] shadow-[0_0_90px_rgba(0,0,0,0.9)]">
         {/* 2.5D Parallax Character Slide Sequence */}
-        <AnimatePresence mode="sync">
-          <motion.div
-            key={`${character.id}-${cycleCount}`}
-            initial={{ opacity: 0 }}
-            animate={{
-              opacity: 1,
-              transition: { duration: 0.78, delay: 0.08, ease: 'easeOut' },
-            }}
-            exit={{
-              opacity: 0,
-              transition: { duration: 0.65, ease: 'easeInOut' },
-            }}
-            className="absolute inset-0"
+        <GTACharacterCanvas
+          character={character}
+          transitionKey={`${character.id}-${cycleCount}`}
+          mode="loading"
+          paused={paused}
+          slideDurationSec={SLIDE_DURATION_SEC}
+        >
+          {/* LAYER 3: Clean Rockstar Editorial Character Credit */}
+          <div
+            className={`pointer-events-none absolute bottom-[8.2%] z-30 max-w-[46%] flex flex-col ${
+              character.captionAlign === 'left'
+                ? 'left-[4.8%] items-start text-left'
+                : 'right-[4.8%] items-end text-right'
+            }`}
           >
-            {/* LAYER 1: Tilted Matte Frame + Moving Background Plate */}
-            <div
-              className="absolute inset-0 overflow-hidden"
-              style={{ clipPath: character.frameClipPath }}
-            >
-              <motion.img
-                src={character.bgSrc}
-                alt=""
-                aria-hidden="true"
-                initial={{
-                  x: character.motion.bgFrom.x,
-                  y: character.motion.bgFrom.y,
-                  scale: character.motion.bgFrom.scale,
-                }}
-                animate={
-                  paused
-                    ? undefined
-                    : {
-                        x: character.motion.bgTo.x,
-                        y: character.motion.bgTo.y,
-                        scale: character.motion.bgTo.scale,
-                      }
-                }
-                transition={{
-                  duration: SLIDE_DURATION_SEC + 0.85,
-                  ease: 'linear',
-                }}
-                className="w-full h-full object-cover will-change-transform select-none pointer-events-none"
-              />
-
-              <div
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  background:
-                    'linear-gradient(180deg, rgba(10,11,14,0.14) 0%, rgba(10,11,14,0) 28%, rgba(10,11,14,0.22) 68%, rgba(10,11,14,0.75) 100%)',
-                }}
-              />
-            </div>
-
-            {/* LAYER 2: Pop-Out Foreground Character Cutout */}
-            <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
-              <motion.img
-                src={character.fgSrc}
-                alt={character.name}
-                initial={{
-                  x: character.motion.fgFrom.x,
-                  y: character.motion.fgFrom.y,
-                  scale: character.motion.fgFrom.scale,
-                }}
-                animate={
-                  paused
-                    ? undefined
-                    : {
-                        x: character.motion.fgTo.x,
-                        y: character.motion.fgTo.y,
-                        scale: character.motion.fgTo.scale,
-                      }
-                }
-                transition={{
-                  duration: SLIDE_DURATION_SEC + 0.85,
-                  ease: 'linear',
-                }}
-                style={{
-                  filter: 'drop-shadow(0 14px 36px rgba(0, 0, 0, 0.58))',
-                }}
-                className="w-full h-full object-cover will-change-transform select-none"
-              />
-            </div>
-
-            {/* Bottom readability scrim */}
-            <div
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-[36%] z-20"
-              style={{
-                background:
-                  'linear-gradient(to top, rgba(9,10,13,0.9) 0%, rgba(9,10,13,0.45) 48%, rgba(9,10,13,0) 100%)',
-              }}
-            />
-
-            {/* LAYER 3: Clean Rockstar Editorial Character Credit */}
-            <div
-              className={`pointer-events-none absolute bottom-[8.2%] z-30 max-w-[46%] flex flex-col ${
-                character.captionAlign === 'left'
-                  ? 'left-[4.8%] items-start text-left'
-                  : 'right-[4.8%] items-end text-right'
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, delay: 0.32, ease: [0.22, 1, 0.36, 1] }}
+              className={`flex items-center gap-3 mb-1.5 ${
+                character.captionAlign === 'right' ? 'flex-row-reverse' : ''
               }`}
             >
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, delay: 0.32, ease: [0.22, 1, 0.36, 1] }}
-                className={`flex items-center gap-3 mb-1.5 ${
-                  character.captionAlign === 'right' ? 'flex-row-reverse' : ''
-                }`}
+              <span
+                className="px-2 py-0.5 text-[11px] font-gta font-bold tracking-[0.2em] uppercase text-[#0a0b0d]"
+                style={{ backgroundColor: character.accentHex }}
               >
-                <span
-                  className="px-2 py-0.5 text-[11px] font-gta font-bold tracking-[0.2em] uppercase text-[#0a0b0d]"
-                  style={{ backgroundColor: character.accentHex }}
-                >
-                  {character.role}
-                </span>
-                <span className="font-mono-tech text-[11px] tracking-[0.18em] text-white/60 uppercase">
-                  {slideNumberLabel}
-                </span>
-              </motion.div>
+                {character.role}
+              </span>
+              <span className="font-mono-tech text-[11px] tracking-[0.18em] text-white/60 uppercase">
+                {slideNumberLabel}
+              </span>
+            </motion.div>
 
-              <div className="overflow-hidden">
-                <motion.h2
-                  initial={{ y: '105%', opacity: 0 }}
-                  animate={{ y: '0%', opacity: 1 }}
-                  transition={{ duration: 0.55, delay: 0.4, ease: [0.16, 1, 0.3, 1] }}
-                  className="font-gta font-extrabold uppercase text-[#f7f5f0] tracking-[0.02em] leading-[0.95] drop-shadow-[0_4px_20px_rgba(0,0,0,0.85)]"
-                  style={{ fontSize: 'clamp(2rem, 4.3vw, 4.35rem)' }}
-                >
-                  {character.name}
-                </motion.h2>
-              </div>
-
-              <motion.div
-                initial={{ scaleX: 0, opacity: 0 }}
-                animate={{ scaleX: 1, opacity: 1 }}
-                transition={{ duration: 0.45, delay: 0.52, ease: [0.22, 1, 0.36, 1] }}
-                style={{
-                  transformOrigin: character.captionAlign === 'left' ? 'left' : 'right',
-                  backgroundColor: character.accentHex,
-                }}
-                className="w-36 sm:w-48 h-[2px] my-2.5"
-              />
-
-              <motion.p
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, delay: 0.6, ease: 'easeOut' }}
-                className="font-display text-xs sm:text-sm md:text-[15px] font-normal tracking-wide text-white/82 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]"
+            <div className="overflow-hidden">
+              <motion.h2
+                initial={{ y: '115%', opacity: 0 }}
+                animate={{ y: '0%', opacity: 1 }}
+                transition={{ duration: 0.55, delay: 0.4, ease: [0.16, 1, 0.3, 1] }}
+                className="font-gta font-extrabold uppercase text-[#f7f5f0] tracking-[0.02em] leading-[1.12] pt-[0.2em] pb-[0.06em] drop-shadow-[0_4px_20px_rgba(0,0,0,0.85)]"
+                style={{ fontSize: 'clamp(2rem, 4.3vw, 4.35rem)' }}
               >
-                {character.tagline}
-              </motion.p>
+                {character.name}
+              </motion.h2>
             </div>
-          </motion.div>
-        </AnimatePresence>
+
+            <motion.div
+              initial={{ scaleX: 0, opacity: 0 }}
+              animate={{ scaleX: 1, opacity: 1 }}
+              transition={{ duration: 0.45, delay: 0.52, ease: [0.22, 1, 0.36, 1] }}
+              style={{
+                transformOrigin: character.captionAlign === 'left' ? 'left' : 'right',
+                backgroundColor: character.accentHex,
+              }}
+              className="w-36 sm:w-48 h-[2px] my-2.5"
+            />
+
+            <motion.p
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, delay: 0.6, ease: 'easeOut' }}
+              className="font-display text-xs sm:text-sm md:text-[15px] font-normal tracking-wide text-white/82 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]"
+            >
+              {character.tagline}
+            </motion.p>
+          </div>
+        </GTACharacterCanvas>
 
         {/* Subtle Film Grain Overlay */}
         <div className="pointer-events-none absolute inset-0 z-25 opacity-30 mix-blend-overlay gta-loading-grain" />

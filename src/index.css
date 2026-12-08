@@ -8,12 +8,37 @@
     --r-paper: #f4efe6;
     --r-white: #f7f5f0;
     --r-muted: #9ca3af;
-    --r-coral: #ff6b4a;
-    --r-gold: #f5b82e;
-    --r-pass: #34d399;
-    --r-busted: #ef4444;
-    --r-cyan: #38bdf8;
+    --r-coral: #f36a78;
+    --r-gold: #ffb458;
+    --r-pass: #5eead4;
+    --r-busted: #f36a78;
+    --r-cyan: #c4b5fd;
     --r-border: rgba(247, 245, 240, 0.14);
+
+    /* Obsidian-Plum Atmospheric Base */
+    --v-bg: #0b0812;
+    --v-glass: rgba(16, 12, 24, 0.62);
+    --v-glass-strong: rgba(14, 10, 22, 0.8);
+    --v-glass-hover: rgba(255, 255, 255, 0.1);
+    --v-hairline: rgba(255, 255, 255, 0.13);
+    --v-hairline-soft: rgba(255, 255, 255, 0.08);
+
+    /* Vice City Sunset Editorial Scale */
+    --vc-deep-violet: #3b146b;
+    --vc-purple: #7b208f;
+    --vc-magenta: #c9349b;
+    --vc-coral-pink: #f36a78;
+    --vc-coral: #f87572;
+    --vc-orange: #ff9b55;
+    --vc-warm-yellow: #ffb458;
+
+    /* Tactile HUD Accents */
+    --hud-white: #f8f6f2;
+    --hud-ink: #120d1d;
+    --hud-mint: #5eead4;
+    --hud-lavender: #c4b5fd;
+    --hud-rose: #f36a78;
+    --hud-gold: #ffb458;
   }
 
   html,
@@ -24,10 +49,42 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
-    background-color: #0a0b0d;
-    color: #f7f5f0;
+    background-color: #0b0812;
+    color: #f8f6f2;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   }
+}
+
+.hud-glass {
+  background: var(--v-glass);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  border: 1px solid var(--v-hairline);
+  box-shadow: 0 18px 44px rgba(5, 3, 12, 0.52);
+}
+
+.hud-glass-strong {
+  background: var(--v-glass-strong);
+  backdrop-filter: blur(26px) saturate(145%);
+  -webkit-backdrop-filter: blur(26px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 22px 54px rgba(4, 2, 10, 0.65);
+}
+
+.hud-glass-pill {
+  background: rgba(14, 10, 22, 0.68);
+  backdrop-filter: blur(20px) saturate(135%);
+  -webkit-backdrop-filter: blur(20px) saturate(135%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+  box-shadow: 0 10px 28px rgba(5, 3, 12, 0.45);
+}
+
+.vc-gradient-text {
+  background: linear-gradient(95deg, #f8f6f2 0%, #ffb458 45%, #f36a78 82%, #c9349b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .font-display {
@@ -153,6 +210,135 @@
   animation: police-flash-right 0.65s steps(1, end) infinite;
 }
 
+/* GTA 5/6 Wanted HUD & Map Pursuit GPU Keyframes */
+@keyframes gta-rotor-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.gta-rotor-spin {
+  animation: gta-rotor-spin 0.48s linear infinite;
+}
+
+.gta-rotor-spin-reverse {
+  animation: gta-rotor-spin 0.56s linear infinite reverse;
+}
+
+@keyframes gta-cop-beacon {
+  0%, 16%, 32%, 48% {
+    background-color: #ff2244;
+    box-shadow:
+      0 0 12px 3px rgba(255, 34, 68, 0.85),
+      0 0 24px 6px rgba(255, 34, 68, 0.35);
+  }
+  18%, 30% {
+    background-color: #ff99aa;
+    box-shadow: 0 0 6px 1px rgba(255, 34, 68, 0.45);
+  }
+  50%, 66%, 82%, 98% {
+    background-color: #2589ff;
+    box-shadow:
+      0 0 12px 3px rgba(37, 137, 255, 0.85),
+      0 0 24px 6px rgba(37, 137, 255, 0.35);
+  }
+  68%, 80% {
+    background-color: #93c5fd;
+    box-shadow: 0 0 6px 1px rgba(37, 137, 255, 0.45);
+  }
+}
+
+.gta-cop-beacon {
+  animation: gta-cop-beacon var(--strobe-ms, 560ms) steps(1, end) infinite;
+}
+
+.gta-cop-beacon-alt {
+  animation: gta-cop-beacon var(--strobe-ms, 560ms) steps(1, end) infinite;
+  animation-delay: calc(var(--strobe-ms, 560ms) * -0.5);
+}
+
+@keyframes gta-cone-pulse-a {
+  0%, 49% {
+    opacity: 0.92;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes gta-cone-pulse-b {
+  0%, 49% {
+    opacity: 0;
+  }
+  50%, 100% {
+    opacity: 0.92;
+  }
+}
+
+.gta-cone-a {
+  animation: gta-cone-pulse-a var(--strobe-ms, 560ms) steps(1, end) infinite;
+}
+
+.gta-cone-b {
+  animation: gta-cone-pulse-b var(--strobe-ms, 560ms) steps(1, end) infinite;
+}
+
+@keyframes gta-wanted-star-glow {
+  0%, 49% {
+    filter: drop-shadow(0 0 7px rgba(239, 68, 68, 0.85)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.95));
+  }
+  50%, 100% {
+    filter: drop-shadow(0 0 7px rgba(59, 130, 246, 0.85)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.95));
+  }
+}
+
+.gta-star-pursuit {
+  animation: gta-wanted-star-glow var(--strobe-ms, 560ms) steps(1, end) infinite;
+}
+
+@keyframes gta-scanner-bar {
+  0%, 100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.gta-scanner-bar {
+  transform-origin: bottom;
+  animation: gta-scanner-bar 0.72s ease-in-out infinite;
+}
+
+@keyframes gta-perimeter-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.gta-perimeter-rotate {
+  animation: gta-perimeter-rotate 18s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gta-rotor-spin,
+  .gta-rotor-spin-reverse,
+  .gta-cop-beacon,
+  .gta-cop-beacon-alt,
+  .gta-cone-flash,
+  .gta-star-pursuit,
+  .gta-scanner-bar,
+  .gta-perimeter-rotate {
+    animation: none !important;
+  }
+}
+
 /* Minimal crisp scrollbar for dossier & slide viewport */
 .intel-scroll::-webkit-scrollbar {
   width: 5px;
@@ -163,9 +349,146 @@
 }
 
 .intel-scroll::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
   background: rgba(255, 255, 255, 0.22);
 }
 
 .intel-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(245, 184, 46, 0.75);
+  background: rgba(255, 180, 88, 0.8);
+}
+
+/* Living 2.5D ambient motion & exact 16:9 stage fitting for Crew Role Showcase */
+@keyframes crew-breathe-bg {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.018);
+  }
+}
+
+@keyframes crew-float-fg {
+  0%, 100% {
+    transform: translateY(0%);
+  }
+  50% {
+    transform: translateY(-0.5%);
+  }
+}
+
+@keyframes crew-glow-pulse {
+  0%, 100% {
+    opacity: 0.68;
+  }
+  50% {
+    opacity: 0.96;
+  }
+}
+
+.crew-ambient-bg {
+  animation: crew-breathe-bg 14s ease-in-out infinite;
+}
+
+.crew-ambient-fg {
+  animation: crew-float-fg 9s ease-in-out infinite;
+}
+
+.crew-ambient-glow {
+  animation: crew-glow-pulse 6.5s ease-in-out infinite;
+}
+
+.crew-stage-frame {
+  width: 100%;
+  height: 100%;
+}
+
+@media (min-width: 768px) {
+  .crew-stage-frame {
+    width: min(100cqw, calc(100cqh * 16 / 9));
+    height: min(100cqh, calc(100cqw * 9 / 16));
+  }
+}
+
+/* GTA Mission Passed Frame 1 -> Frame 2 flash-and-fade golden backdrop */
+.mission-passed-scene-frame1 {
+  filter: blur(0px) sepia(0) hue-rotate(0deg) saturate(1) contrast(1) brightness(1);
+  transform: scale(1);
+}
+
+@keyframes mission-passed-gold-flash {
+  0% {
+    filter: blur(0px) sepia(0) hue-rotate(0deg) saturate(1) contrast(1) brightness(1);
+    transform: scale(1);
+  }
+  10% {
+    filter: blur(6px) sepia(0.65) hue-rotate(15deg) saturate(1.62) contrast(1.24) brightness(1.16);
+    transform: scale(1.03);
+  }
+  32% {
+    filter: blur(4.5px) sepia(0.42) hue-rotate(12deg) saturate(1.32) contrast(1.14) brightness(1.04);
+    transform: scale(1.036);
+  }
+  100% {
+    filter: blur(2px) sepia(0.08) hue-rotate(3deg) saturate(1.02) contrast(1.02) brightness(0.88);
+    transform: scale(1.045);
+  }
+}
+
+.mission-passed-scene-frame2 {
+  animation: mission-passed-gold-flash 2.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes mission-gold-sweep {
+  0% {
+    transform: translateX(-130%) skewX(-24deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.95;
+  }
+  82% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateX(240%) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+.mission-gold-sheen {
+  animation: mission-gold-sweep 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes mission-ember-float {
+  0% {
+    transform: translate3d(0, 14px, 0) scale(0.75);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.72;
+  }
+  75% {
+    opacity: 0.48;
+  }
+  100% {
+    transform: translate3d(var(--ember-dx, 16px), -68px, 0) scale(1.1);
+    opacity: 0;
+  }
+}
+
+.mission-ember-particle {
+  animation: mission-ember-float var(--ember-dur, 4.2s) ease-out var(--ember-delay, 0s) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mission-passed-scene-frame1,
+  .mission-passed-scene-frame2 {
+    transition: filter 160ms linear;
+    transform: none !important;
+  }
+
+  .mission-gold-sheen,
+  .mission-ember-particle {
+    animation: none !important;
+  }
 }
